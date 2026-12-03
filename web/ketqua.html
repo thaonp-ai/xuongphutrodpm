@@ -405,11 +405,11 @@ async function connect(){
   // Dữ liệu: file tĩnh data/ketqua.json (nếu có) + các lần nạp phiếu trên web (/api/ketqua). Lần nạp sau đè lần trước theo mã phiếu.
   var merged = {}, lastAt = null, lastN = 0;
   try { var cf = await fetch('data/ketqua-config.json', {cache:'no-store'}); if (cf.ok){ var cj = await cf.json(); S.pdfBase = String(cj.pdfBase||'').replace(/\/+$/,''); } } catch(e){}
-  var atOf = {};
-  try { var f = await fetch('data/ketqua.json', {cache:'no-store'}); if (f.ok){ var fj = await f.json(); Object.assign(merged, fj.reports||{}); lastAt = fj.at || null; Object.keys(fj.reports||{}).forEach(function(id){ atOf[id] = fj.at || ''; }); } } catch(e){}
+  var atOf = {}, fjPaths = {};
+  try { var f = await fetch('data/ketqua.json', {cache:'no-store'}); if (f.ok){ var fj = await f.json(); Object.assign(merged, fj.reports||{}); lastAt = fj.at || null; lastN = Object.keys(fj.reports||{}).length; fjPaths = fj.paths || {}; Object.keys(fj.reports||{}).forEach(function(id){ atOf[id] = fj.at || ''; }); } } catch(e){}
   try {
     var r = await fetch('/api/ketqua', {cache:'no-store', credentials:'same-origin'});
-    if (r.ok){ var j = await r.json(); S.paths = j.paths || {}; S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
+    if (r.ok){ var j = await r.json(); S.paths = Object.assign({}, fjPaths, j.paths || {}); S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
   } catch(e){ setStatus('', 'Không tải được dữ liệu web'); }
   // Phiếu vừa nạp trong phiên này: Cloudflare KV có thể mất tới ~1 phút mới liệt kê khóa mới,
   // nên giữ bản cục bộ để số liệu cập nhật ngay, không phải tải lại trang.
