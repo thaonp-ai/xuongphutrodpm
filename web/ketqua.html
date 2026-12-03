@@ -81,6 +81,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .slist .it.on{background:var(--accent-soft)}
 .slist .it .n{font-weight:560;font-size:13px}
 .slist .it .p{font-size:11.5px;color:var(--text-2)}
+.slist .shint{font-size:11.5px;color:var(--text-2);padding:4px 10px 6px}
 .badge{align-self:flex-start;line-height:18px;margin-left:auto;font-size:11px;font-weight:700;color:#fff;background:var(--crit);border-radius:99px;padding:1px 7px;flex:none}
 .charts{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
 .chartcard .top{display:flex;align-items:baseline;gap:8px}
@@ -247,7 +248,7 @@ body:not(.is-root) .root{display:none!important}
   <section id="tab-sample" class="hide">
     <div class="layout">
       <div class="card" style="padding:8px">
-        <input type="search" id="sSearch" placeholder="Tìm điểm mẫu…" style="width:100%">
+        <input type="search" id="sSearch" placeholder="Tìm điểm mẫu… (vd: tk105, nuoc song, 30P4001)" style="width:100%" autocomplete="off">
         <div class="slist" id="sList"></div>
       </div>
       <div>
@@ -362,9 +363,10 @@ function rebuild(){
   recs.forEach(function(r){ if (al[r.sk]) r.sk = al[r.sk]; });
   S.samples = Object.keys(sMap).map(function(k){ var s=sMap[k]; s.name=top(s.names); s.point=top(s.points); s.label=s.name||s.point; return s; })
     .sort(function(a,b){ return a.label.localeCompare(b.label,'vi'); });
-  S.sIdx = {}; S.samples.forEach(function(s,i){ s.idx=i; S.sIdx[s.key]=s; s.unit = unitOf(s); });
+  S.sIdx = {}; S.samples.forEach(function(s,i){ s.idx=i; S.sIdx[s.key]=s; s.unit = unitOf(s);
+    s.findTxt = [s.label, s.point].concat(Object.keys(s.names||{}), Object.keys(s.points||{}), [s.unit||'']).join(' | '); s.find = SM.prep(s.findTxt); });
   recs.sort(function(a,b){ return a.ts-b.ts; });
-  S.recs = recs; S.reports = reports;
+  S.recs = recs; S.reports = reports; S.pcache = null; S.pfcache = null;
   S.known = {}; reports.forEach(function(r){ S.known[r.id] = r; });
   $('#srcInfo').textContent = reports.length ? (reports.length.toLocaleString('vi-VN') + ' phiếu · ' + recs.length.toLocaleString('vi-VN') + ' kết quả · ' + S.samples.length + ' điểm mẫu') : 'Chưa có dữ liệu';
   $('#banner').classList.toggle('hide', !!reports.length || S.busy);
@@ -736,13 +738,63 @@ function renderOverview(){
   }).sort(function(a,b){ return (b.nOut>0)-(a.nOut>0) || b.last-a.last; });
   $('#sampleCards').innerHTML = cards.length ? cards.map(function(c){return c.html;}).join('') : (S.recs.length?'<div class="empty">Không có kết quả trong khoảng thời gian / bộ lọc đã chọn.</div>':$('#sampleCards').innerHTML);
 }
+/* ---- tìm kiếm thông minh (người dùng yêu cầu 03/12/2026) ----
+   Bỏ dấu, hoa/thường, khoảng trắng và ký tự - / . ( ): "TK105" = "TK 105" = "tk-105" = "40-TK-105".
+   Chữ và số tách thành từ riêng ("tk105" → "tk" "105"), đúng thứ tự hay không đều được.
+   Không khớp hết → gợi ý gần đúng (gõ sai 1 ký tự, thiếu 1 từ). Điểm: 100 khớp liền, 70 đủ mọi từ, 1–40 gần đúng. */
+var SM = (function(){
+  function f(t){ return KQPT.fold(String(t==null?'':t)); }
+  function split(t){ return t.replace(/([a-z])(\d)/g,'$1 $2').replace(/(\d)([a-z])/g,'$1 $2').split(' '); }
+  function prep(t){ var w = f(t).split(/[^a-z0-9]+/).filter(Boolean), all = {};
+    w.forEach(function(x){ all[x]=1; split(x).forEach(function(y){ if (y) all[y]=1; }); });
+    return { c: w.join(''), w: Object.keys(all) }; }
+  function ed(a, b, max){ // khoảng cách sửa (Levenshtein), dừng sớm khi > max
+    if (Math.abs(a.length-b.length) > max) return max+1;
+    var p = [], i, j; for (j=0;j<=b.length;j++) p[j]=j;
+    for (i=1;i<=a.length;i++){ var c=[i], lo=i; for (j=1;j<=b.length;j++){ c[j]=Math.min(p[j]+1, c[j-1]+1, p[j-1]+(a[i-1]===b[j-1]?0:1)); if (c[j]<lo) lo=c[j]; } if (lo>max) return max+1; p=c; }
+    return p[b.length];
+  }
+  // điểm 1 cụm từ: 1 = có nguyên văn (bỏ khoảng trắng/dấu), .9 = có đủ phần chữ và phần số, <.8 = gần đúng
+  function termScore(t, P){
+    if (P.c.indexOf(t) >= 0) return 1;
+    var sub = split(t).filter(Boolean);
+    if (sub.length > 1 && sub.every(function(x){ return P.c.indexOf(x) >= 0; })) return .9;
+    if (t.length < 4 || /^\d+$/.test(t)) return 0; // số và từ ngắn phải đúng
+    var max = t.length >= 7 ? 2 : 1, best = 0;
+    P.w.forEach(function(w){ if (w.length < 3) return;
+      var d = Math.min(ed(t, w, max), w.length > t.length ? ed(t, w.slice(0, t.length), max) : max+1);
+      if (d <= max) best = Math.max(best, d === 1 ? .7 : .55); });
+    return best;
+  }
+  function query(q){ var t = f(q).split(/[^a-z0-9]+/).filter(Boolean); return t.length ? { c: t.join(''), t: t } : null; }
+  // 100+ khớp liền cả cụm · 70+ có đủ mọi từ · 1–40 gần đúng; cộng thêm khi từ trùng nguyên một chữ (vd "anion c" → Anion C trước)
+  function score(Q, P){
+    if (!Q) return 100;
+    var whole = 0; Q.t.forEach(function(t){ if (P.w.indexOf(t) >= 0) whole++; });
+    if (P.c.indexOf(Q.c) >= 0) return 100 + whole;
+    var sum = 0, hit = 0, exact = 0;
+    Q.t.forEach(function(t){ var v = termScore(t, P); if (v > 0){ hit++; sum += v; if (v >= .9) exact++; } });
+    if (exact === Q.t.length) return 70 + whole;
+    var need = Q.t.length <= 2 ? Q.t.length : Q.t.length - 1; // từ 3 từ trở lên: được thiếu 1 từ
+    if (!hit || hit < need) return 0;
+    return Math.max(1, Math.round(40 * sum / Q.t.length));
+  }
+  return { prep: prep, query: query, score: score };
+})();
 function renderSample(){
-  var recs=filtered(), q=KQPT.fold($('#sSearch').value);
+  var recs=filtered(), Q=SM.query($('#sSearch').value);
   var cnt={}, outc={}; recs.forEach(function(r){ cnt[r.sk]=(cnt[r.sk]||0)+1; if(r.status==='out') outc[r.sk]=(outc[r.sk]||0)+1; });
-  var list=S.samples.filter(function(s){ return cnt[s.key] && (!q || KQPT.fold(s.label+' '+s.point).indexOf(q)>=0); })
-    .sort(function(a,b){ return (outc[b.key]||0)-(outc[a.key]||0) || cnt[b.key]-cnt[a.key]; });
+  var sc={}; S.samples.forEach(function(s){ if (cnt[s.key]) sc[s.key] = SM.score(Q, s.find); });
+  var list=S.samples.filter(function(s){ return sc[s.key] > 0; });
+  // có kết quả khớp đủ (≥70) thì chỉ hiện gần đúng khi không có gì khớp
+  var good = list.filter(function(s){ return sc[s.key] >= 70; }), fuzzy = !good.length && list.length;
+  if (good.length) list = good;
+  list.sort(function(a,b){ return (Q ? sc[b.key]-sc[a.key] : 0) || (outc[b.key]||0)-(outc[a.key]||0) || cnt[b.key]-cnt[a.key]; });
+  if (Q && S.sQ !== Q.c){ S.sQ = Q.c; S.sel = list[0] ? list[0].key : S.sel; } // gõ tìm → chọn điểm khớp nhất
+  if (!Q) S.sQ = null;
   if (!S.sel || !cnt[S.sel]) S.sel = list[0] ? list[0].key : null;
-  $('#sList').innerHTML = list.map(function(s){ return '<div class="it'+(s.key===S.sel?' on':'')+'" data-sk="'+esc(s.key)+'"><div style="min-width:0"><div class="n">'+esc(s.label)+'</div><div class="p">'+esc(s.point||'')+' · '+cnt[s.key]+' kết quả</div></div>'+(outc[s.key]?'<span class="badge">'+outc[s.key]+'</span>':'')+'</div>'; }).join('') || '<div class="empty">Không có điểm mẫu</div>';
+  $('#sList').innerHTML = (Q && list.length ? '<div class="shint">'+(fuzzy ? '🔎 Không thấy điểm mẫu khớp hoàn toàn — <b>gợi ý gần đúng</b>:' : list.length+' điểm mẫu phù hợp')+'</div>' : '') +
+    (list.map(function(s){ return '<div class="it'+(s.key===S.sel?' on':'')+'" data-sk="'+esc(s.key)+'"><div style="min-width:0"><div class="n">'+esc(s.label)+'</div><div class="p">'+esc(s.point||'')+' · '+cnt[s.key]+' kết quả'+(s.unit?' · '+esc(s.unit):'')+'</div></div>'+(outc[s.key]?'<span class="badge">'+outc[s.key]+'</span>':'')+'</div>'; }).join('') || '<div class="empty">Không có điểm mẫu nào gần với “'+esc($('#sSearch').value)+'”. Thử gõ ngắn hơn, vd chỉ số thiết bị (105) hoặc tên mẫu (nước sông).</div>');
   var s=S.sIdx[S.sel];
   if (!s){ $('#sTitle').textContent='Chọn một điểm mẫu'; $('#sMeta').textContent=''; $('#sCharts').innerHTML=''; return; }
   var mine=recs.filter(function(r){return r.sk===s.key;});
@@ -789,9 +841,21 @@ function renderCompare(){
 }
 var dataRows=[];
 function renderData(){
-  var q=KQPT.fold($('#dSearch').value), onlyOut=$('#dOut').checked;
-  dataRows=filtered().filter(function(r){ return (!onlyOut||r.status==='out') && (!q || KQPT.fold(S.sIdx[r.sk].label+' '+S.sIdx[r.sk].point+' '+r.comp+' '+r.file).indexOf(q)>=0); }).reverse();
-  $('#dMeta').textContent = dataRows.length.toLocaleString('vi-VN')+' kết quả'+(dataRows.length>1000?' (hiển thị 1.000 dòng mới nhất; CSV xuất đủ)':'');
+  var Q=SM.query($('#dSearch').value), onlyOut=$('#dOut').checked, fuzzyD=false;
+  var base=filtered().filter(function(r){ return !onlyOut||r.status==='out'; });
+  if (Q){
+    // chấm điểm theo (điểm mẫu + chỉ tiêu) và theo tên phiếu, mỗi tổ hợp chỉ tính 1 lần → nhanh với hàng chục nghìn dòng
+    var memoC = {}, memoF = {}, PC = S.pcache || (S.pcache = {}), PF = S.pfcache || (S.pfcache = {});
+    var rowSc=function(r){ var kc = r.sk + '\u0001' + r.comp;
+      if (memoC[kc] == null) memoC[kc] = SM.score(Q, PC[kc] || (PC[kc] = SM.prep(S.sIdx[r.sk].findTxt + ' | ' + r.comp)));
+      if (memoF[r.file] == null) memoF[r.file] = SM.score(Q, PF[r.file] || (PF[r.file] = SM.prep(r.file)));
+      return Math.max(memoC[kc], memoF[r.file]); };
+    var scs = base.map(rowSc);
+    dataRows = base.filter(function(r,i){ return scs[i] >= 70; });
+    if (!dataRows.length){ dataRows = base.filter(function(r,i){ return scs[i] > 0; }); fuzzyD = dataRows.length > 0; }
+  } else dataRows = base;
+  dataRows = dataRows.slice().reverse();
+  $('#dMeta').textContent = (fuzzyD ? '🔎 Không có kết quả khớp hoàn toàn — hiện kết quả gần đúng: ' : '') + dataRows.length.toLocaleString('vi-VN')+' kết quả'+(dataRows.length>1000?' (hiển thị 1.000 dòng mới nhất; CSV xuất đủ)':'');
   $('#dTable').innerHTML='<tr><th>Ngày</th><th>Giờ</th><th>Kíp</th><th>Điểm mẫu</th><th>Tên mẫu</th><th>Chỉ tiêu</th><th class="num">Kết quả</th><th>Đơn vị</th><th>Mong muốn</th><th>Đánh giá</th><th>Phiếu</th><th class="root"></th></tr>'+
     dataRows.slice(0,1000).map(function(r){ var s=S.sIdx[r.sk]; return '<tr><td>'+fmtDate(r.date)+'</td><td>'+esc(r.time)+'</td><td>'+esc(r.kip)+'</td><td>'+esc(s.point)+'</td><td>'+esc(s.label)+'</td><td>'+esc(r.comp)+'</td><td class="num">'+esc(r.raw)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.specRaw)+'</td><td>'+stHtml(r.status)+'</td>'+fileCell(r.file)+'<td class="root"><button class="trash" data-rid="'+r.rid+'" title="Xóa phiếu '+esc(r.file)+' khỏi web (cả phiếu, mọi kết quả)">🗑</button></td></tr>'; }).join('');
 }
@@ -912,7 +976,8 @@ $('#fKip').onchange=function(){ S.kip=this.value; render(); };
 $('#sampleCards').onclick=function(e){ var c=e.target.closest('[data-sk]'); if(!c) return; var ch=e.target.closest('.chip.out'); if(ch){ showOut(c.dataset.sk, ch.dataset.comp); return; } if(e.target.closest('.badge')){ showOut(c.dataset.sk, null); return; } goSample(c.dataset.sk); };
 $('#outTable').onclick=function(e){ var c=e.target.closest('[data-sk]'); if(c) goSample(c.dataset.sk); };
 $('#sList').onclick=function(e){ var c=e.target.closest('[data-sk]'); if(c){ S.sel=c.dataset.sk; renderSample(); } };
-$('#sSearch').oninput=function(){ renderSample(); };
+$('#sSearch').oninput=function(){ clearTimeout(this._t); this._t=setTimeout(renderSample,150); };
+$('#sSearch').addEventListener('keydown', function(e){ if (e.key==='Enter'){ clearTimeout(this._t); renderSample(); } });
 $('#dSearch').oninput=function(){ clearTimeout(this._t); this._t=setTimeout(renderData,200); };
 $('#dOut').onchange=renderData; $('#dCsv').onclick=exportCsv;
 $('#dirInput').addEventListener('change', async function(e){ var f=Array.prototype.slice.call(e.target.files); e.target.value=''; await upload(f); syncCheck(f); });
