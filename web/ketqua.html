@@ -442,7 +442,7 @@ function pathFor(f, known){
   return segs.length > 1 ? segs.slice(1).join('/') : '';
 }
 // Lưu bản PDF lên web (người dùng yêu cầu 05/12/2026): phiếu mới đọc + (khi chọn từng file) phiếu đã có mà web chưa có bản PDF.
-// Nạp cả thư mục chỉ lưu PDF của phiếu MỚI (tránh vượt hạn mức ghi KV gói Free: 1.000 lượt/ngày). Tối đa 150 file/lần, ≤10 MB/file.
+// Nạp cả thư mục (OneDrive) KHÔNG lưu PDF (từ 05/12/2026) — chỉ nạp tay mới lưu. Tối đa 150 file/lần, ≤10 MB/file.
 async function savePdfs(list, manual, newIds){
   S.pdfs = S.pdfs || {};
   var want = list.filter(function(f){ var id = KQPT.docId(f.name); return !S.pdfs[id] && f.size <= 10*1024*1024 && (newIds[id] || (manual && S.known[id])); });
@@ -522,7 +522,7 @@ async function upload(files, manual){
     }
     hideProgress();
     var newIds = {}; ids.forEach(function(id){ newIds[id] = 1; });
-    var nPdf = await savePdfs(list, manual, newIds);
+    var nPdf = manual ? await savePdfs(list, manual, newIds) : 0; // nạp cả thư mục (OneDrive) → không lưu bản PDF, dùng link OneDrive
     S.busy = false;
     var dupTxt = dups.length ? ' · bỏ qua ' + dups.length + ' phiếu trùng nội dung với phiếu đã có' : '';
     setStatus('live', 'Đã nạp ' + sent + ' phiếu' + (nPdf ? ' · lưu ' + nPdf + ' bản PDF lên web' : '') + (errors ? ' · ' + errors + ' phiếu không đọc được' : '') + dupTxt);
@@ -1056,7 +1056,24 @@ $('#sSearch').oninput=function(){ clearTimeout(this._t); this._t=setTimeout(rend
 $('#sSearch').addEventListener('keydown', function(e){ if (e.key==='Enter'){ clearTimeout(this._t); renderSample(); } });
 $('#dSearch').oninput=function(){ clearTimeout(this._t); this._t=setTimeout(renderData,200); };
 $('#dOut').onchange=renderData; $('#dCsv').onclick=exportCsv;
-$('#dirInput').addEventListener('change', async function(e){ var f=Array.prototype.slice.call(e.target.files); e.target.value=''; await upload(f); syncCheck(f); });
+// Trùng: phiếu vừa có bản PDF nạp tay trên web vừa có file trong thư mục OneDrive (năm/THANG n) → xóa bản trên web, dùng link OneDrive
+// (người dùng yêu cầu 05/12/2026, tiết kiệm dung lượng KV).
+async function dedupePdfs(files){
+  if (!S.pdfs) return;
+  var ids = [], seen = {};
+  files.forEach(function(f){ if (!f.webkitRelativePath || !KQPT.isReportName(f.name)) return; var id = KQPT.docId(f.name);
+    if (seen[id] || !S.pdfs[id] || !/^20\d\d\/THANG \d{1,2}\//i.test(pathFor(f, S.paths[id]) || '')) return; seen[id] = 1; ids.push(id); });
+  var n = 0;
+  for (var k = 0; k < ids.length; k += 300){
+    try {
+      var r = await fetch('/api/ketqua/pdf/delete', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({ids: ids.slice(k, k + 300)})});
+      if (!r.ok) break;
+      var j = await r.json(); ids.slice(k, k + 300).forEach(function(id){ delete S.pdfs[id]; if (S.pdfsLocal) delete S.pdfsLocal[id]; }); n += (j.deleted || []).length;
+    } catch(e){ console.warn('pdf-dedupe', e); break; }
+  }
+  if (n){ toast('Đã xóa ' + n + ' bản PDF trùng trên web — dùng file trên OneDrive (☁️) để tiết kiệm dung lượng'); render(); }
+}
+$('#dirInput').addEventListener('change', async function(e){ var f=Array.prototype.slice.call(e.target.files); e.target.value=''; await upload(f); await dedupePdfs(f); syncCheck(f); });
 
 /* ---------------- xóa phiếu (chỉ quản trị viên) ---------------- */
 var M = { sel:{}, info:'' };

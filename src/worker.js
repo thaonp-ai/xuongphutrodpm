@@ -575,6 +575,22 @@ async function api(req, env, url) {
   // PUT /api/ketqua/pdf?id=…&name=… (thân = file PDF, ≤10MB; admin hoặc kq) → KV "kq:pdf:<id>" (metadata {file,size,at,by})
   //   + danh mục KV "kq:pdfidx" {id:{file,size,at}} (GET /api/ketqua trả về "pdfs").
   // GET /api/ketqua/pdf?id=… (mọi tài khoản đã đăng nhập) → mở PDF ngay trên trình duyệt.
+  // POST /api/ketqua/pdf/delete {ids:[…]} (admin hoặc kq): xóa bản PDF lưu trên web của các phiếu đã có file trên OneDrive
+  // (người dùng yêu cầu 05/12/2026: trùng thì giữ file OneDrive, xóa bản nạp tay để tiết kiệm dung lượng). Không xóa số liệu phiếu.
+  if (p === "/api/ketqua/pdf/delete" && m === "POST") {
+    if (!env.NHANSU) return json(NEED_KV, 503);
+    if (!canKq(await sessionInfo(req, env))) return json(NEED_LOGIN, 401);
+    let body = {}; try { body = await req.json(); } catch (e) {}
+    const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).filter((x) => /^[\w.-]{1,200}$/.test(x)).slice(0, 300);
+    const pidx = (await env.NHANSU.get("kq:pdfidx", "json")) || {};
+    const has = ids.filter((id) => pidx[id]);
+    if (has.length) {
+      await Promise.all(has.map((id) => env.NHANSU.delete("kq:pdf:" + id)));
+      has.forEach((id) => delete pidx[id]);
+      await env.NHANSU.put("kq:pdfidx", JSON.stringify(pidx));
+    }
+    return json({ ok: true, deleted: has });
+  }
   if (p === "/api/ketqua/pdf") {
     if (!env.NHANSU) return json(NEED_KV, 503);
     const id = url.searchParams.get("id") || "";
