@@ -213,7 +213,7 @@ html:not(.is-admin) .xa-adm{display:none!important}
 #stTbl tr.st-zero td{color:#9ca3af}
 #stTbl .bar{display:inline-block;height:6px;border-radius:3px;background:linear-gradient(90deg,#2F6F70,#549B9C);vertical-align:middle;margin-left:6px}
 #stTbl tr.st-det td{background:#f8fafb;padding:6px 12px 12px}
-.st-days{display:flex;flex-wrap:wrap;gap:6px}.st-days div{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 8px;font-size:12px;line-height:1.4}
+.st-days{display:flex;flex-wrap:wrap;gap:6px}.st-days>div{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 8px;font-size:12px;line-height:1.4}
 .st-days b{color:#1F4F50}
 .st-days>div{min-width:190px;max-width:260px}
 .st-sm{margin-top:3px;color:#374151}
@@ -331,7 +331,7 @@ html:not(.is-admin) .xa-adm{display:none!important}
 <div class="xa-bar"><select id="lgUser"><option value="">Tất cả tài khoản</option></select><select id="lgAct"><option value="">Mọi hoạt động</option><option value="kq">Nạp phiếu Kết quả phân tích</option><option value="nhansu">Sửa Nhân sự</option><option value="user">Quản lý tài khoản</option></select><span id="lgSum" style="font-size:12.5px;color:#6b7280"></span><span style="flex:1"></span><button class="xa-sm" id="lgReload">⟳ Tải lại</button></div>
 <div class="xa-body"><table class="xa-tbl"><thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Hoạt động</th><th style="text-align:right">Số lượng</th><th>Chi tiết</th></tr></thead><tbody id="lgBody"></tbody></table></div>
 <div class="xa-act"><button type="button" data-xclose>Đóng</button></div></div></div>
-<div class="xa-ov" id="ovStats"><div class="xa-dlg wide"><h3>📈 Thống kê truy cập</h3><p>Số lượt và thời gian xem của mỗi tài khoản ở từng tab trong tháng (mỗi máy gom số liệu và gửi lên khoảng <b>1 giờ/lần</b>, nên số liệu có thể trễ tới 1 giờ hoặc tới lần người đó vào web tiếp theo). Mở lại cùng tab trong 30 phút chỉ tính 1 lượt; thời gian xem chỉ tính khi trang đang mở trên màn hình và người xem có thao tác (ngừng đếm sau 10 phút không thao tác). Bấm vào một dòng để xem từng ngày, kèm giờ mở từng tab.</p>
+<div class="xa-ov" id="ovStats"><div class="xa-dlg wide"><h3>📈 Thống kê truy cập</h3><p>Mỗi tài khoản: số ngày vào, số lần vào web, tổng thời gian online và số lượt mở từng tab trong tháng. Thời gian online chỉ tính khi trang đang mở trên màn hình và có thao tác (ngừng đếm sau 10 phút không thao tác); số liệu gửi lên khi người dùng đóng web (hoặc mỗi 1 giờ nếu mở lâu). Bấm vào một dòng để xem từng ngày: giờ vào web và thời gian online mỗi lần.</p>
 <div class="xa-bar"><select id="stMonth"></select><span id="stSum" style="font-size:12.5px;color:#6b7280"></span><span style="flex:1"></span><button class="xa-sm" id="stReload">⟳ Tải lại</button></div>
 <div class="xa-body"><table class="xa-tbl" id="stTbl"></table></div>
 <div class="xa-act"><button type="button" data-xclose>Đóng</button></div></div></div>
@@ -919,46 +919,43 @@ $("usFile").onchange=async()=>{const f=$("usFile").files[0];if(!f)return;$("usEr
   catch(err){$("usInfo").textContent="";$("usErr").textContent=err.message;}};
 /* ----- Thống kê truy cập (người dùng yêu cầu 05/12/2026) ----- */
 // Mỗi lần vào web / chuyển tab gửi 1 lượt; cùng tab trong 30 phút (cùng trình duyệt) chỉ tính 1 lần.
-/* Thời gian xem từng tab (người dùng yêu cầu 05/12/2026): chỉ đếm khi trang đang hiện trên màn hình và có thao tác
-   (chuột/phím/cuộn/chạm, cả trong khung tab con); quá 10 phút không thao tác thì ngừng đếm.
-   Số giây gửi kèm lượt vào tab kế tiếp, hoặc khi ẩn/đóng trang (fetch keepalive; ẩn trang thì tối đa 1 lần/5 phút). */
-const TM_IDLE=10*60*1000;
-function tm(){return window.__xtm||(window.__xtm={tab:null,since:0,acc:{},last:Date.now(),flushAt:0});}
-function tmStop(){const T=tm();if(T.tab&&T.since){const end=Math.min(Date.now(),T.last+TM_IDLE),sec=(end-T.since)/1000;if(sec>0)T.acc[T.tab]=(T.acc[T.tab]||0)+sec;}T.since=0;}
-function tmStart(t){const T=tm();tmStop();T.tab=t;T.last=Date.now();if(document.visibilityState==="visible")T.since=Date.now();}
-function tmAct(){const T=tm(),now=Date.now();if(T.since&&now-T.last>TM_IDLE){tmStop();T.since=now;}else if(!T.since&&T.tab&&document.visibilityState==="visible")T.since=now;T.last=now;}
-function tmTake(){const T=tm();tmStop();if(document.visibilityState==="visible"&&T.tab)T.since=Date.now();const o={};let n=0;for(const k in T.acc){const v=Math.round(T.acc[k]);if(v>0){o[k]=v;n+=v;}}T.acc={};return n?o:null;}
-/* Gom thống kê, ~1 giờ mới gửi 1 lần (người dùng yêu cầu 05/12/2026, tiết kiệm lượt ghi KV gói Free 1.000/ngày).
-   Hàng chờ nằm trong localStorage "xpt_q:<user>" {visits:[{tab,label,at}], dur:{tab:giây}}; "xpt_qf:<user>" = lần gửi cuối.
-   Gửi khi: đã ≥60 phút kể từ lần gửi trước (kiểm tra lúc đổi tab, ẩn/đóng trang và mỗi 5 phút). Lần đầu chưa gửi bao giờ → gửi ngay.
-   Đóng trang trước 60 phút → hàng chờ giữ lại, gửi ở lần vào sau. */
-const TQ_EVERY=60*60*1000;
-function tqKey(){try{return AUTH_USER?"xpt_q:"+AUTH_USER:null;}catch(e){return null;}}
-function tqGet(){const k=tqKey();if(!k)return null;try{return JSON.parse(localStorage.getItem(k)||"null")||{visits:[],dur:{}};}catch(e){return {visits:[],dur:{}};}}
-function tqSet(q){const k=tqKey();if(!k)return;try{localStorage.setItem(k,JSON.stringify(q));}catch(e){}}
-function tqAddDur(d){if(!d)return;const q=tqGet();if(!q)return;for(const k in d)q.dur[k]=(q.dur[k]||0)+d[k];tqSet(q);}
-function tmFlush(force){if(!HOSTED)return;const k=tqKey();if(!k)return;
-  tqAddDur(tmTake());const q=tqGet();if(!q||(!q.visits.length&&!Object.keys(q.dur).length))return;
-  let last=0;try{last=+localStorage.getItem("xpt_qf:"+AUTH_USER)||0;}catch(e){}
-  if(!force&&last&&Date.now()-last<TQ_EVERY)return;
-  try{localStorage.setItem("xpt_qf:"+AUTH_USER,String(Date.now()));}catch(e){}
-  tqSet({visits:[],dur:{}});
-  fetch("/api/track",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({visits:q.visits.slice(0,300),dur:q.dur})})
-    .then(r=>{if(!r.ok)throw 0;}).catch(()=>{const q2=tqGet()||{visits:[],dur:{}};q2.visits=q.visits.concat(q2.visits).slice(0,300);for(const x in q.dur)q2.dur[x]=(q2.dur[x]||0)+q.dur[x];tqSet(q2);try{localStorage.setItem("xpt_qf:"+AUTH_USER,"0");}catch(e){}});}
+/* Thống kê truy cập (rút gọn theo yêu cầu 05/12/2026): ghi GIỜ VÀO WEB và THỜI GIAN ONLINE của mỗi lần vào;
+   các tab chỉ đếm số lượt (không ghi giờ, không ghi thời gian từng tab).
+   - Thời gian online: chỉ đếm khi trang đang hiện trên màn hình và có thao tác (chuột/phím/cuộn/chạm, cả trong khung tab con);
+     quá 10 phút không thao tác thì ngừng đếm.
+   - Mỗi lần vào có mã riêng (sessionStorage "xpt_visit"); tải lại trang trong vòng 30 phút vẫn là cùng 1 lần vào.
+   - Gửi lên máy chủ khi ĐÓNG web (pagehide, keepalive) và mỗi 1 giờ nếu mở lâu → khoảng 1 lượt ghi KV mỗi lần vào. */
+const TM_IDLE=10*60*1000,TQ_EVERY=60*60*1000;
+function tm(){return window.__xtm||(window.__xtm={on:false,since:0,acc:0,last:Date.now()});}
+function tmStop(){const T=tm();if(T.on&&T.since){const end=Math.min(Date.now(),T.last+TM_IDLE),sec=(end-T.since)/1000;if(sec>0)T.acc+=sec;}T.since=0;}
+function tmStart(){const T=tm();if(T.on)return;T.on=true;T.last=Date.now();if(document.visibilityState==="visible")T.since=Date.now();}
+function tmAct(){const T=tm(),now=Date.now();if(!T.on)return;if(T.since&&now-T.last>TM_IDLE){tmStop();T.since=now;}else if(!T.since&&document.visibilityState==="visible")T.since=now;T.last=now;}
+function tmTake(){const T=tm();tmStop();if(T.on&&document.visibilityState==="visible")T.since=Date.now();const v=Math.round(T.acc);T.acc=0;return v;}
+function visitGet(){let v=null;try{v=JSON.parse(sessionStorage.getItem("xpt_visit")||"null")}catch(e){}
+  if(!v||v.user!==AUTH_USER||Date.now()-(v.last||0)>30*60*1000)v={id:Math.random().toString(36).slice(2,10)+Date.now().toString(36),user:AUTH_USER,at:new Date().toISOString(),dur:0,last:Date.now(),tabs:{},labels:{},sentAt:0,dirty:true};
+  return v;}
+function visitSet(v){try{sessionStorage.setItem("xpt_visit",JSON.stringify(v))}catch(e){}}
+function tmFlush(force){if(!HOSTED)return;try{if(!AUTH_USER)return;}catch(e){return;}
+  const v=visitGet(),sec=tmTake();if(sec){v.dur+=sec;v.dirty=true;}v.last=Date.now();visitSet(v);
+  if(!v.dirty)return;
+  if(!force&&Date.now()-(v.sentAt||Date.parse(v.at))<TQ_EVERY)return;
+  const tabs=v.tabs;v.tabs={};v.sentAt=Date.now();v.dirty=false;visitSet(v);
+  fetch("/api/track",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({visit:{id:v.id,at:v.at,dur:v.dur},tabs,labels:v.labels})})
+    .then(r=>{if(!r.ok)throw 0;}).catch(()=>{const w=visitGet();for(const k in tabs)w.tabs[k]=(w.tabs[k]||0)+tabs[k];w.dirty=true;w.sentAt=0;visitSet(w);});}
 setInterval(()=>tmFlush(false),5*60*1000);
 (function(){let th=0;const on=()=>{const n=Date.now();if(n-th<5000)return;th=n;tmAct();};
   ["mousemove","mousedown","keydown","wheel","scroll","touchstart"].forEach(ev=>addEventListener(ev,on,{passive:true,capture:true}));
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")tmFlush(false);else{tm().since=0;tmAct();}});
-  addEventListener("pagehide",()=>tmFlush(false));
+  addEventListener("pagehide",()=>tmFlush(true));
   // thao tác trong khung tab con (Nhân sự, Kết quả phân tích…) cũng tính
   document.querySelectorAll("iframe.xframe").forEach(f=>f.addEventListener("load",()=>{try{["mousemove","mousedown","keydown","wheel","scroll","touchstart"].forEach(ev=>f.contentWindow.addEventListener(ev,on,{passive:true,capture:true}));}catch(e){}}));
 })();
-function trackTab(t){if(!HOSTED)return;if(tm().tab!==t)tmStart(t);try{if(!AUTH_USER)return;}catch(e){return;} // AUTH_USER khai báo sau, lúc khởi động chưa có
+function trackTab(t){if(!HOSTED)return;try{if(!AUTH_USER)return;}catch(e){return;} // AUTH_USER khai báo sau, lúc khởi động chưa có
+  tmStart();
   const a=document.querySelector('#mainTabs a[data-t="'+t+'"]');const label=a?a.textContent.trim():t;
   let seen={};try{seen=JSON.parse(sessionStorage.getItem("xpt_trk")||"{}")}catch(e){}
   if(seen[t]&&Date.now()-seen[t]<30*60*1000)return;seen[t]=Date.now();try{sessionStorage.setItem("xpt_trk",JSON.stringify(seen))}catch(e){}
-  const q=tqGet();if(!q)return;q.visits.push({tab:t,label,at:new Date().toISOString()});tqSet(q);
-  tmFlush(false);}
+  const v=visitGet();v.tabs[t]=(v.tabs[t]||0)+1;v.labels[t]=label;v.dirty=true;visitSet(v);}
 let STATS=null;
 function fmtDur(sec){sec=Math.round(sec||0);if(sec<60)return sec?"< 1 phút":"0";const m=Math.round(sec/60);if(m<60)return m+" phút";const h=Math.floor(m/60),mm=m%60;return h+" giờ"+(mm?" "+mm+" phút":"");}
 async function openStats(m){$("authMenu").classList.remove("show");xaOpen("ovStats");$("stTbl").innerHTML='<tr><td style="color:#6b7280;padding:16px">Đang tải…</td></tr>';
@@ -967,26 +964,29 @@ async function openStats(m){$("authMenu").classList.remove("show");xaOpen("ovSta
 function renderStats(){const S2=STATS,labels={},recBy={};
   // tab theo thứ tự trên thanh tab, cộng các tab cũ/mới khác có trong dữ liệu
   const tabs=[...document.querySelectorAll("#mainTabs a")].map(a=>{labels[a.dataset.t]=a.textContent.trim();return a.dataset.t;});
-  S2.records.forEach(r=>{recBy[r.user]=r;Object.keys(r.labels||{}).forEach(t=>{if(t!=="_login"&&!labels[t]){labels[t]=r.labels[t];tabs.push(t);}});});
-  const agg=r=>{const sum={},dur={};let tot=0,login=0,dtot=0;Object.values(r.days||{}).forEach(x=>{for(const t in x){if(t==="_t")continue;if(t==="_d"){for(const k in x._d){if(k==="_login")continue;dur[k]=(dur[k]||0)+x._d[k];dtot+=x._d[k];}continue;}if(t==="_login")login+=x[t];else{sum[t]=(sum[t]||0)+x[t];tot+=x[t];}}});return {sum,dur,tot,login,dtot,nd:Object.keys(r.days||{}).length};};
+  S2.records.forEach(r=>{recBy[r.user]=r;Object.keys(r.labels||{}).forEach(t=>{if(t[0]!=="_"&&!labels[t]){labels[t]=r.labels[t];tabs.push(t);}});});
+  const agg=r=>{const sum={};let tot=0,login=0,nv=0,on=0;Object.values(r.days||{}).forEach(x=>{
+      for(const t in x){if(t==="_login")login+=x[t];else if(t==="_v"){nv+=x._v.length;x._v.forEach(e=>on+=e[1]||0);}else if(t==="_d"){for(const k in x._d)on+=x._d[k];}else if(t[0]!=="_"){sum[t]=(sum[t]||0)+x[t];tot+=x[t];}}
+      if(!x._v&&x._login)nv+=x._login;});
+    return {sum,tot,login,nv,on,nd:Object.keys(r.days||{}).length};};
   const rows=S2.accounts.map(a=>{const r=recBy[a.user]||{days:{}};return Object.assign({a,r,last:r.lastAt||null},agg(r));});
   S2.records.forEach(r=>{if(!rows.some(x=>x.a.user===r.user))rows.push(Object.assign({a:{user:r.user,name:r.name,role:r.role,gone:true},r,last:r.lastAt},agg(r)));});
-  rows.sort((x,y)=>y.tot-x.tot||y.login-x.login||x.a.user.localeCompare(y.a.user));
-  const max=Math.max(1,...rows.map(x=>x.tot)),act=rows.filter(x=>x.tot||x.login).length;
-  $("stSum").textContent=act+"/"+rows.length+" tài khoản có vào web · "+rows.reduce((s,x)=>s+x.tot,0).toLocaleString("vi-VN")+" lượt xem tab · tổng thời gian xem "+fmtDur(rows.reduce((s,x)=>s+x.dtot,0));
+  rows.sort((x,y)=>y.nv-x.nv||y.on-x.on||y.tot-x.tot||x.a.user.localeCompare(y.a.user));
+  const max=Math.max(1,...rows.map(x=>x.on)),act=rows.filter(x=>x.nv||x.login||x.tot).length;
+  $("stSum").textContent=act+"/"+rows.length+" tài khoản có vào web · "+rows.reduce((s,x)=>s+x.nv,0).toLocaleString("vi-VN")+" lần vào · tổng thời gian online "+fmtDur(rows.reduce((s,x)=>s+x.on,0));
   const rn={admin:"Quản trị viên",kq:"Xem + nạp phiếu",view:"Chỉ xem"};
-  $("stTbl").innerHTML='<thead><tr><th>Tài khoản</th><th>Quyền</th><th class="n">Số ngày vào</th><th class="n">Đăng nhập</th>'+tabs.map(t=>'<th class="n">'+xesc(labels[t])+'</th>').join("")+'<th class="n">Tổng lượt</th><th class="n">Thời gian xem</th><th>Lần cuối</th></tr></thead><tbody>'+
-    rows.map((x,i)=>'<tr class="st-row'+(x.tot||x.login?"":" st-zero")+'" data-i="'+i+'"><td><b>'+xesc(x.a.user)+'</b>'+(x.a.name&&x.a.name!==x.a.user?'<div style="font-size:11.5px;color:#6b7280">'+xesc(x.a.name)+'</div>':'')+(x.a.gone?'<div style="font-size:11px;color:#c23131">đã xóa</div>':'')+'</td><td style="white-space:nowrap">'+(rn[x.a.role]||x.a.role)+(x.a.disabled?' · <span style="color:#c23131">khóa</span>':'')+'</td><td class="n">'+x.nd+'</td><td class="n">'+x.login+'</td>'+
-      tabs.map(t=>'<td class="n">'+(x.sum[t]||'<span style="color:#d1d5db">0</span>')+(x.dur[t]?'<div class="dur">'+fmtDur(x.dur[t])+'</div>':'')+'</td>').join("")+'<td class="n"><b>'+x.tot+'</b><span class="bar" style="width:'+Math.round(60*x.tot/max)+'px"></span></td><td class="n">'+(x.dtot?'<b>'+fmtDur(x.dtot)+'</b>':'<span style="color:#d1d5db">–</span>')+'</td><td style="white-space:nowrap">'+(x.last?xdt(x.last).replace(/\/\d{4}/,""):'<span style="color:#9ca3af">Chưa vào</span>')+'</td></tr>').join("")+'</tbody>';
+  $("stTbl").innerHTML='<thead><tr><th>Tài khoản</th><th>Quyền</th><th class="n">Số ngày vào</th><th class="n">Lần vào web</th><th class="n">Thời gian online</th>'+tabs.map(t=>'<th class="n">'+xesc(labels[t])+'</th>').join("")+'<th>Lần cuối</th></tr></thead><tbody>'+
+    rows.map((x,i)=>'<tr class="st-row'+(x.nv||x.login||x.tot?"":" st-zero")+'" data-i="'+i+'"><td><b>'+xesc(x.a.user)+'</b>'+(x.a.name&&x.a.name!==x.a.user?'<div style="font-size:11.5px;color:#6b7280">'+xesc(x.a.name)+'</div>':'')+(x.a.gone?'<div style="font-size:11px;color:#c23131">đã xóa</div>':'')+'</td><td style="white-space:nowrap">'+(rn[x.a.role]||x.a.role)+(x.a.disabled?' · <span style="color:#c23131">khóa</span>':'')+'</td><td class="n">'+x.nd+'</td><td class="n">'+x.nv+'</td>'+
+      '<td class="n">'+(x.on?'<b>'+fmtDur(x.on)+'</b><span class="bar" style="width:'+Math.round(60*x.on/max)+'px"></span>':'<span style="color:#d1d5db">–</span>')+'</td>'+
+      tabs.map(t=>'<td class="n">'+(x.sum[t]||'<span style="color:#d1d5db">0</span>')+'</td>').join("")+'<td style="white-space:nowrap">'+(x.last?xdt(x.last).replace(/\/\d{4}/,""):'<span style="color:#9ca3af">Chưa vào</span>')+'</td></tr>').join("")+'</tbody>';
   $("stTbl")._rows=rows;$("stTbl")._tabs=tabs;$("stTbl")._labels=labels;}
 $("stTbl").onclick=e=>{const tr=e.target.closest("tr.st-row");if(!tr)return;const nx=tr.nextElementSibling;if(nx&&nx.classList.contains("st-det")){nx.remove();return;}
   const x=$("stTbl")._rows[+tr.dataset.i],tabs=$("stTbl")._tabs,L=$("stTbl")._labels,mon=STATS.month,days=Object.keys(x.r.days||{}).sort();
   const det=document.createElement("tr");det.className="st-det";
-  const nm=t=>t==="_login"?"🔑 Đăng nhập":xesc(L[t]||t);
-  det.innerHTML='<td colspan="'+(tr.children.length)+'">'+(days.length?'<div class="st-days">'+days.slice().reverse().map(d=>{const v=x.r.days[d],D=v._d||{};
-    const tl=(v._t||[]).map(e=>'<span class="tm">'+e[0]+'</span> '+nm(e[1])).join('<br>');
-    const sm=tabs.filter(t=>v[t]||D[t]).map(t=>xesc((L[t]||t).replace(/^\S+\s/,""))+': '+(v[t]||0)+' lượt'+(D[t]?' · '+fmtDur(D[t]):'')).join('<br>');
-    return '<div><b>'+d+'/'+mon.slice(5)+'</b>'+(v._login?' · 🔑 '+v._login+' lần đăng nhập':'')+'<div class="st-sm">'+sm+'</div>'+(tl?'<div class="st-tl">'+tl+'</div>':'')+'</div>';}).join("")+'</div>':'<span style="color:#9ca3af">Chưa vào web trong tháng này.</span>')+'</td>';
+  det.innerHTML='<td colspan="'+(tr.children.length)+'">'+(days.length?'<div class="st-days">'+days.slice().reverse().map(d=>{const v=x.r.days[d];
+    const vis=(v._v||[]).slice().sort((p,q)=>p[0]<q[0]?-1:1).map(e=>'<span class="tm">'+e[0]+'</span> '+(e[1]?fmtDur(e[1]):'< 1 phút')).join('<br>');
+    const tb=tabs.filter(t=>v[t]).map(t=>xesc((L[t]||t).replace(/^\S+\s/,""))+': '+v[t]).join(' · ');
+    return '<div><b>'+d+'/'+mon.slice(5)+'</b>'+(v._login?' · 🔑 '+v._login+' lần đăng nhập':'')+(vis?'<div class="st-tl"><div style="color:#6b7280;font-size:11px;margin-bottom:2px">Giờ vào · thời gian online</div>'+vis+'</div>':'')+(tb?'<div class="st-sm">Lượt xem tab: '+tb+'</div>':'')+'</div>';}).join("")+'</div>':'<span style="color:#9ca3af">Chưa vào web trong tháng này.</span>')+'</td>';
   tr.after(det);};
 $("stMonth").onchange=()=>openStats($("stMonth").value);$("stReload").onclick=()=>openStats($("stMonth").value);
 $("btnStats").onclick=()=>openStats();

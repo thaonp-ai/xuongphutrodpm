@@ -98,8 +98,6 @@ async function track(env, who, tab, label, dur) {
   const d = r.days[dd] || (r.days[dd] = {});
   if (tab) {
     d[tab] = (d[tab] || 0) + 1;
-    const t = d._t || (d._t = []);
-    if (t.length < 60) t.push([vn.slice(11, 16), tab]);
     if (label) r.labels[tab] = String(label).slice(0, 60);
     r.last[tab] = r.lastAt = new Date().toISOString();
   }
@@ -128,6 +126,31 @@ async function batchKeys(env) {
   keys.sort();
   await env.NHANSU.put("kq:index", JSON.stringify(keys));
   return keys;
+}
+
+// Một lần vào web: days[DD]._v = [["HH:MM" giờ vào, giây online, mã lần vào]] (gửi lại cùng mã → cập nhật, không nhân đôi);
+// tabs = số lượt mở từng tab (không ghi giờ/thời gian từng tab — người dùng yêu cầu 05/12/2026).
+async function trackVisit(env, who, visit, tabs, labels) {
+  if (!env.NHANSU || !who) return;
+  const now = Date.now();
+  let t = Date.parse(visit.at); if (!(t > now - 14 * 864e5 && t <= now + 6e4)) t = now;
+  const vn = new Date(t + 7 * 3600 * 1000).toISOString();
+  const key = "st:" + vn.slice(0, 7) + ":" + who.user, dd = vn.slice(8, 10);
+  const r = (await env.NHANSU.get(key, "json")) || { user: who.user, days: {}, labels: {}, last: {} };
+  r.name = who.name; r.role = who.role;
+  const d = r.days[dd] || (r.days[dd] = {});
+  const id = String(visit.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 24) || "x" + now.toString(36);
+  const dur = Math.max(0, Math.min(Math.round(+visit.dur || 0), 24 * 3600));
+  const V = d._v || (d._v = []);
+  const ex = V.find((e) => e[2] === id);
+  if (ex) ex[1] = Math.max(ex[1] || 0, dur); else if (V.length < 100) V.push([vn.slice(11, 16), dur, id]);
+  if (tabs && typeof tabs === "object") Object.keys(tabs).slice(0, 20).forEach((k) => {
+    const kk = String(k).replace(/[^a-z0-9_-]/gi, "").slice(0, 20), n = Math.round(+tabs[k]);
+    if (kk && kk[0] !== "_" && n > 0) { d[kk] = (d[kk] || 0) + Math.min(n, 100); r.last[kk] = new Date(now).toISOString(); }
+  });
+  if (labels && typeof labels === "object") Object.keys(labels).slice(0, 20).forEach((k) => { const kk = String(k).replace(/[^a-z0-9_-]/gi, "").slice(0, 20); if (kk) r.labels[kk] = String(labels[k]).slice(0, 60); });
+  r.lastAt = new Date(now).toISOString();
+  await env.NHANSU.put(key, JSON.stringify(r));
 }
 
 // Ghi một gói lượt vào (mỗi lượt có giờ thật lúc mở tab), 1 lượt ghi KV cho mỗi tháng có trong gói.
@@ -330,6 +353,8 @@ async function api(req, env, url) {
     const me = await sessionInfo(req, env);
     if (!me) return json(NEED_LOGIN, 401);
     const b = await body();
+    // Lần vào web (05/12/2026): {visit:{id,at,dur}, tabs:{tab:lượt}, labels:{tab:tên}} — gửi khi đóng web / mỗi 1 giờ
+    if (b.visit && typeof b.visit === "object") { await trackVisit(env, me, b.visit, b.tabs, b.labels); return json({ ok: true }); }
     const dur = b.dur && typeof b.dur === "object" && Object.keys(b.dur).length ? b.dur : null;
     // Gói nhiều lượt (trình duyệt gom lại, ~1 giờ gửi 1 lần — người dùng yêu cầu 05/12/2026): {visits:[{tab,label,at}], dur}
     if (Array.isArray(b.visits)) {
