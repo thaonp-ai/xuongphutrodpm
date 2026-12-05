@@ -130,6 +130,42 @@ async function batchKeys(env) {
   return keys;
 }
 
+// Ghi một gói lượt vào (mỗi lượt có giờ thật lúc mở tab), 1 lượt ghi KV cho mỗi tháng có trong gói.
+async function trackBatch(env, who, visits, dur) {
+  if (!env.NHANSU || !who) return;
+  const now = Date.now(), byMon = {};
+  visits.forEach((v) => {
+    const tab = String((v && v.tab) || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
+    if (!tab) return;
+    let t = Date.parse(v.at); if (!(t > now - 14 * 864e5 && t <= now + 6e4)) t = now; // giờ lạ → lấy giờ hiện tại
+    const vn = new Date(t + 7 * 3600 * 1000).toISOString();
+    (byMon[vn.slice(0, 7)] = byMon[vn.slice(0, 7)] || []).push({ tab, label: v.label, dd: vn.slice(8, 10), hm: vn.slice(11, 16), iso: new Date(t).toISOString() });
+  });
+  const vnNow = new Date(now + 7 * 3600 * 1000).toISOString();
+  if (dur && !byMon[vnNow.slice(0, 7)]) byMon[vnNow.slice(0, 7)] = [];
+  for (const mon of Object.keys(byMon)) {
+    const key = "st:" + mon + ":" + who.user;
+    const r = (await env.NHANSU.get(key, "json")) || { user: who.user, days: {}, labels: {}, last: {} };
+    r.name = who.name; r.role = who.role;
+    byMon[mon].forEach((e) => {
+      const d = r.days[e.dd] || (r.days[e.dd] = {});
+      d[e.tab] = (d[e.tab] || 0) + 1;
+      const tl = d._t || (d._t = []); if (tl.length < 60) tl.push([e.hm, e.tab]);
+      if (e.label) r.labels[e.tab] = String(e.label).slice(0, 60);
+      if (!r.last[e.tab] || r.last[e.tab] < e.iso) r.last[e.tab] = e.iso;
+      if (!r.lastAt || r.lastAt < e.iso) r.lastAt = e.iso;
+    });
+    if (dur && mon === vnNow.slice(0, 7)) {
+      const d = r.days[vnNow.slice(8, 10)] || (r.days[vnNow.slice(8, 10)] = {}), D = d._d || (d._d = {});
+      Object.keys(dur).slice(0, 20).forEach((k) => {
+        const kk = String(k).replace(/[^a-z0-9_-]/gi, "").slice(0, 20), v = Math.round(+dur[k]);
+        if (kk && v > 0) D[kk] = (D[kk] || 0) + Math.min(v, 12 * 3600);
+      });
+    }
+    await env.NHANSU.put(key, JSON.stringify(r));
+  }
+}
+
 // Ghi lịch sử: mỗi sự kiện 1 khóa "log:<thời điểm đảo>" để liệt kê mới nhất trước, không phải đọc-sửa-ghi.
 // metadata (≤1KB) chứa tóm tắt; value chứa chi tiết (danh sách file).
 async function addLog(env, who, act, info = {}, detail = null) {
@@ -246,7 +282,8 @@ async function api(req, env, url) {
     await env.NHANSU.put("sess:" + token, JSON.stringify({ user, role: who.role, exp: Date.now() + SESSION_TTL * 1000 }), { expirationTtl: SESSION_TTL });
     if (who.role !== "admin") {
       const us = await getUsers(env);
-      if (us[user]) { us[user].lastLogin = new Date().toISOString(); await env.NHANSU.put("users", JSON.stringify(us)); }
+      // tiết kiệm lượt ghi KV: chỉ cập nhật “đăng nhập gần nhất” khi đã cũ hơn 12 giờ
+      if (us[user] && (!us[user].lastLogin || Date.now() - Date.parse(us[user].lastLogin) > 12 * 3600 * 1000)) { us[user].lastLogin = new Date().toISOString(); await env.NHANSU.put("users", JSON.stringify(us)); }
     }
     await track(env, who, "_login", "Đăng nhập");
     return json(who, 200, {
@@ -293,8 +330,14 @@ async function api(req, env, url) {
     const me = await sessionInfo(req, env);
     if (!me) return json(NEED_LOGIN, 401);
     const b = await body();
-    const tab = String(b.tab || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
     const dur = b.dur && typeof b.dur === "object" && Object.keys(b.dur).length ? b.dur : null;
+    // Gói nhiều lượt (trình duyệt gom lại, ~1 giờ gửi 1 lần — người dùng yêu cầu 05/12/2026): {visits:[{tab,label,at}], dur}
+    if (Array.isArray(b.visits)) {
+      if (!b.visits.length && !dur) return json({ ok: true });
+      await trackBatch(env, me, b.visits.slice(0, 300), dur);
+      return json({ ok: true });
+    }
+    const tab = String(b.tab || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
     if (!tab && !dur) return json({ error: "Thiếu tab" }, 400);
     await track(env, me, tab, b.label, dur);
     return json({ ok: true });
