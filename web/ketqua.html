@@ -409,7 +409,7 @@ async function connect(){
   try { var f = await fetch('data/ketqua.json', {cache:'no-store'}); if (f.ok){ var fj = await f.json(); Object.assign(merged, fj.reports||{}); lastAt = fj.at || null; lastN = Object.keys(fj.reports||{}).length; fjPaths = fj.paths || {}; Object.keys(fj.reports||{}).forEach(function(id){ atOf[id] = fj.at || ''; }); } } catch(e){}
   try {
     var r = await fetch('/api/ketqua', {cache:'no-store', credentials:'same-origin'});
-    if (r.ok){ var j = await r.json(); S.paths = Object.assign({}, fjPaths, j.paths || {}); S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
+    if (r.ok){ var j = await r.json(); S.paths = Object.assign({}, fjPaths, j.paths || {}); S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); S.pdfs = Object.assign(j.pdfs || {}, S.pdfsLocal || {}); (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
   } catch(e){ setStatus('', 'Không tải được dữ liệu web'); }
   // Phiếu vừa nạp trong phiên này: Cloudflare KV có thể mất tới ~1 phút mới liệt kê khóa mới,
   // nên giữ bản cục bộ để số liệu cập nhật ngay, không phải tải lại trang.
@@ -441,7 +441,28 @@ function pathFor(f, known){
   if (m && +m[2] >= 1 && +m[2] <= 12) return y + '/THANG ' + (+m[2]) + '/' + f.name;
   return segs.length > 1 ? segs.slice(1).join('/') : '';
 }
-async function upload(files){
+// Lưu bản PDF lên web (người dùng yêu cầu 05/12/2026): phiếu mới đọc + (khi chọn từng file) phiếu đã có mà web chưa có bản PDF.
+// Nạp cả thư mục chỉ lưu PDF của phiếu MỚI (tránh vượt hạn mức ghi KV gói Free: 1.000 lượt/ngày). Tối đa 150 file/lần, ≤10 MB/file.
+async function savePdfs(list, manual, newIds){
+  S.pdfs = S.pdfs || {};
+  var want = list.filter(function(f){ var id = KQPT.docId(f.name); return !S.pdfs[id] && f.size <= 10*1024*1024 && (newIds[id] || (manual && S.known[id])); });
+  if (!want.length) return 0;
+  var more = want.length > 150 ? want.length - 150 : 0; want = want.slice(0, 150);
+  var ok = 0; showProgress(0, want.length, 'Đang lưu bản PDF lên web');
+  for (var k = 0; k < want.length; k++){
+    var f = want[k], id = KQPT.docId(f.name);
+    try {
+      var r = await fetch('/api/ketqua/pdf?id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(f.name), {method:'PUT', credentials:'same-origin', headers:{'content-type':'application/pdf'}, body:f});
+      if (r.ok){ ok++; S.pdfsLocal = S.pdfsLocal || {}; S.pdfs[id] = S.pdfsLocal[id] = {file:f.name, size:f.size, at:new Date().toISOString()}; }
+      else if (r.status === 401) break;
+    } catch(e){ console.warn('pdf', f.name, e); }
+    showProgress(k + 1, want.length, 'Đang lưu bản PDF lên web');
+  }
+  hideProgress();
+  if (more) toast('Đã lưu ' + ok + ' bản PDF; còn ' + more + ' file chưa lưu (tối đa 150/lần) — nạp tiếp lần nữa');
+  return ok;
+}
+async function upload(files, manual){
   if (!document.body.classList.contains('is-admin')){ toast('Cần đăng nhập (quản trị viên hoặc tài khoản được cấp quyền nạp phiếu)'); return; }
   var list = files.filter(function(f){ return KQPT.isReportName(f.name); });
   var todo = list.filter(function(f){ var k = S.known[KQPT.docId(f.name)]; return !k || k.m !== f.lastModified || k.s !== f.size || k.v !== PARSER_VERSION; });
@@ -456,7 +477,11 @@ async function upload(files){
         if (pr.ok) Object.assign(S.paths, part); }
     } catch(e){ console.warn('paths', e); }
   }
-  if (!todo.length){ setStatus('live', 'Đã kiểm tra ' + list.length + ' phiếu — không có phiếu mới' + (nNew ? ' · đã ghi đường dẫn ' + nNew + ' file PDF' : '')); render(); return; }
+  if (!todo.length){
+    var nPdf0 = manual ? await savePdfs(list, true, {}) : 0;
+    setStatus('live', 'Đã kiểm tra ' + list.length + ' phiếu — không có phiếu mới' + (nNew ? ' · đã ghi đường dẫn ' + nNew + ' file PDF' : '') + (nPdf0 ? ' · đã lưu ' + nPdf0 + ' bản PDF lên web' : ''));
+    if (nPdf0) toast('Đã lưu ' + nPdf0 + ' bản PDF lên web — bấm tên phiếu để mở');
+    render(); return; }
   S.busy = true; showProgress(0, todo.length);
   var parsed = {}, done = 0, i = 0, errors = 0;
   async function worker(){
@@ -495,9 +520,12 @@ async function upload(files){
       Object.assign(S.local, packs[k]); S.localAt = jj.at || new Date().toISOString(); S.localN = sent;
       if (S.chunks && S.chunks.all){ Object.assign(S.chunks.all.reports, packs[k]); S.meta = {at:S.localAt, added:sent}; showMeta(); rebuildSoon(); }
     }
-    S.busy = false; hideProgress();
+    hideProgress();
+    var newIds = {}; ids.forEach(function(id){ newIds[id] = 1; });
+    var nPdf = await savePdfs(list, manual, newIds);
+    S.busy = false;
     var dupTxt = dups.length ? ' · bỏ qua ' + dups.length + ' phiếu trùng nội dung với phiếu đã có' : '';
-    setStatus('live', 'Đã nạp ' + sent + ' phiếu' + (errors ? ' · ' + errors + ' phiếu không đọc được' : '') + dupTxt);
+    setStatus('live', 'Đã nạp ' + sent + ' phiếu' + (nPdf ? ' · lưu ' + nPdf + ' bản PDF lên web' : '') + (errors ? ' · ' + errors + ' phiếu không đọc được' : '') + dupTxt);
     toast('Đã nạp ' + sent + ' phiếu' + dupTxt + (dups.length ? ' (vd: ' + dups[0] + ')' : ''));
     await connect();
   } catch(e){
@@ -920,13 +948,17 @@ $('#dailyZoom').onclick=function(){ ZOOM.list=[ZOOM.daily]; openZoom(0); };
 $$('nav [data-tab]').forEach(function(b){ b.onclick=function(){ $$('nav [data-tab]').forEach(function(x){x.classList.toggle('on',x===b);}); S.tab=b.dataset.tab; render(); }; });
 /* ---------------- mở file PDF trên OneDrive ---------------- */
 function pdfUrl(file){
-  if (!S.pdfBase || !file) return '';
+  if (!file) return '';
+  var wid = KQPT.docId(file);
+  if (S.pdfs && S.pdfs[wid]) return '/api/ketqua/pdf?id=' + encodeURIComponent(wid); // bản lưu trên web: ai đăng nhập web cũng mở được
+  if (!S.pdfBase) return '';
   var rp = S.paths[KQPT.docId(file)]; if (!rp) return '';
   return S.pdfBase + '/' + rp.split('/').map(encodeURIComponent).join('/') + '?web=1';
 }
 function fileCell(file){
   var u = pdfUrl(file);
-  return u ? '<td class="sub"><a class="pdfa" href="'+esc(u)+'" target="_blank" rel="noopener" title="Mở phiếu PDF trên OneDrive (cần đăng nhập tài khoản PVFCCo)">📄 '+esc(file)+'</a></td>'
+  var onWeb = u && u.indexOf('/api/ketqua/pdf') === 0;
+  return u ? '<td class="sub"><a class="pdfa" href="'+esc(u)+'" target="_blank" rel="noopener" title="'+(onWeb?'Mở bản PDF lưu trên web':'Mở phiếu PDF trên OneDrive (cần đăng nhập tài khoản PVFCCo)')+'">'+(onWeb?'📄 ':'☁️ ')+esc(file)+'</a></td>'
            : '<td class="sub"><span class="pdfa off" data-file="'+esc(file)+'" title="Bấm để biết cách mở file">'+esc(file)+'</span></td>';
 }
 document.addEventListener('click', function(e){
@@ -1032,7 +1064,7 @@ async function deleteReports(ids, reason){
     var r = await fetch('/api/ketqua/delete', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({items: items, reason: reason || ''})});
     var j = {}; try { j = await r.json(); } catch(e){}
     if (!r.ok) throw new Error(j.error || ('Lỗi ' + r.status));
-    S.delLocal = S.delLocal || {}; ids.forEach(function(id){ S.deleted[id] = S.delLocal[id] = {at: j.at}; delete S.local[id]; if (S.chunks.all) delete S.chunks.all.reports[id]; });
+    S.delLocal = S.delLocal || {}; ids.forEach(function(id){ S.deleted[id] = S.delLocal[id] = {at: j.at}; if (S.pdfs) delete S.pdfs[id]; if (S.pdfsLocal) delete S.pdfsLocal[id]; delete S.local[id]; if (S.chunks.all) delete S.chunks.all.reports[id]; });
     rebuild(); toast('Đã xóa ' + what + ' khỏi web');
     return true;
   } catch(e){ toast('Không xóa được: ' + ((e && e.message) || e)); return false; }
@@ -1055,13 +1087,13 @@ function syncCheck(files){
 $('#fileInput').addEventListener('change', function(e){ var f=Array.prototype.slice.call(e.target.files); e.target.value='';
   var bad = f.filter(function(x){ return !KQPT.isReportName(x.name); });
   if (bad.length) toast(bad.length + ' file không đúng mẫu tên phiếu nên bị bỏ qua (vd: ' + bad[0].name + ')');
-  upload(f); });
+  upload(f, true); });
 var rz; window.addEventListener('resize', function(){ clearTimeout(rz); rz=setTimeout(function(){ render(); if(ZOOM.i>=0) drawZoom(); },150); });
 render();
 loadUnits().then(connect);
 checkAuth();
 document.getElementById('btnHist').onclick=function(){ try{ parent!==window ? parent.postMessage({type:'xpt-open-log', act:'kq'}, location.origin) : toast('Mở từ trang chính để xem lịch sử'); }catch(e){} };
-setInterval(function(){ if (document.visibilityState==='visible' && !S.busy && S.loaded) connect(); }, 60000);
+setInterval(function(){ if (document.visibilityState==='visible' && !S.busy && S.loaded) connect(); }, 180000);
 document.addEventListener('visibilitychange', function(){ if (document.visibilityState==='visible' && !S.busy){ connect(); checkAuth(); } });
 })();
 

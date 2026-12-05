@@ -113,6 +113,23 @@ async function track(env, who, tab, label, dur) {
   await env.NHANSU.put(key, JSON.stringify(r));
 }
 
+// Danh mục các gói phiếu (KV "kq:index"): tránh gọi KV list mỗi lần mở trang (gói Free chỉ 1.000 lượt list/ngày).
+// Chưa có danh mục (lần đầu) → list 1 lần rồi lưu lại.
+async function batchKeys(env) {
+  const idx = await env.NHANSU.get("kq:index", "json");
+  if (Array.isArray(idx)) return idx.slice().sort();
+  const keys = [];
+  let cursor;
+  do {
+    const l = await env.NHANSU.list({ prefix: "kq:b:", cursor });
+    l.keys.forEach((k) => keys.push(k.name));
+    cursor = l.list_complete ? null : l.cursor;
+  } while (cursor);
+  keys.sort();
+  await env.NHANSU.put("kq:index", JSON.stringify(keys));
+  return keys;
+}
+
 // Ghi lịch sử: mỗi sự kiện 1 khóa "log:<thời điểm đảo>" để liệt kê mới nhất trước, không phải đọc-sửa-ghi.
 // metadata (≤1KB) chứa tóm tắt; value chứa chi tiết (danh sách file).
 async function addLog(env, who, act, info = {}, detail = null) {
@@ -452,18 +469,12 @@ async function api(req, env, url) {
   if (p === "/api/ketqua" && m === "GET") {
     if (!env.NHANSU) return json({ batches: [] });
     if (!(await sessionInfo(req, env, true))) return json(NEED_LOGIN, 401);
-    const keys = [];
-    let cursor;
-    do {
-      const l = await env.NHANSU.list({ prefix: "kq:b:", cursor });
-      l.keys.forEach((k) => keys.push(k.name));
-      cursor = l.list_complete ? null : l.cursor;
-    } while (cursor);
-    keys.sort();
+    const keys = await batchKeys(env);
     const vals = await Promise.all(keys.map((k) => env.NHANSU.get(k)));
     const paths = (await env.NHANSU.get("kq:paths")) || "{}";
     const del = (await env.NHANSU.get("kq:del")) || "{}";
-    return new Response('{"batches":[' + vals.filter(Boolean).join(",") + '],"paths":' + paths + ',"deleted":' + del + "}", {
+    const pdfs = (await env.NHANSU.get("kq:pdfidx")) || "{}";
+    return new Response('{"batches":[' + vals.filter(Boolean).join(",") + '],"paths":' + paths + ',"deleted":' + del + ',"pdfs":' + pdfs + "}", {
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
     });
   }
@@ -484,12 +495,49 @@ async function api(req, env, url) {
     const at = new Date().toISOString();
     const key = "kq:b:" + Date.now().toString(36).padStart(10, "0") + "-" + Math.random().toString(36).slice(2, 8);
     await env.NHANSU.put(key, JSON.stringify({ at, by: user, reports: reps }));
+    const idx = await batchKeys(env); if (!idx.includes(key)) { idx.push(key); await env.NHANSU.put("kq:index", JSON.stringify(idx)); }
     // nạp lại phiếu đã xóa → bỏ dấu xóa
     const del = await env.NHANSU.get("kq:del", "json");
     if (del && ids.some((id) => del[id])) { ids.forEach((id) => delete del[id]); await env.NHANSU.put("kq:del", JSON.stringify(del)); }
     const files = ids.map((id) => String(reps[id].file || id).slice(0, 120));
     await addLog(env, me, "kq.upload", { n: ids.length, up: b.up }, { files, batch: key });
     return json({ ok: true, key, n: ids.length, at });
+  }
+  // ---------- Bản PDF lưu trên web (người dùng yêu cầu 05/12/2026) ----------
+  // PUT /api/ketqua/pdf?id=…&name=… (thân = file PDF, ≤10MB; admin hoặc kq) → KV "kq:pdf:<id>" (metadata {file,size,at,by})
+  //   + danh mục KV "kq:pdfidx" {id:{file,size,at}} (GET /api/ketqua trả về "pdfs").
+  // GET /api/ketqua/pdf?id=… (mọi tài khoản đã đăng nhập) → mở PDF ngay trên trình duyệt.
+  if (p === "/api/ketqua/pdf") {
+    if (!env.NHANSU) return json(NEED_KV, 503);
+    const id = url.searchParams.get("id") || "";
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return json({ error: "Mã phiếu không hợp lệ" }, 400);
+    if (m === "GET") {
+      if (!(await sessionInfo(req, env, true))) return json(NEED_LOGIN, 401);
+      const r = await env.NHANSU.getWithMetadata("kq:pdf:" + id, "arrayBuffer");
+      if (!r || !r.value) return new Response("Chưa có bản PDF lưu trên web cho phiếu này", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+      const name = ((r.metadata && r.metadata.file) || id + ".pdf").replace(/["\\\r\n]/g, "");
+      return new Response(r.value, { headers: {
+        "content-type": "application/pdf",
+        "content-disposition": "inline; filename=\"" + name.replace(/[^\x20-\x7e]/g, "_") + "\"; filename*=UTF-8''" + encodeURIComponent(name),
+        "cache-control": "private, max-age=3600",
+      } });
+    }
+    if (m === "PUT") {
+      const me = await sessionInfo(req, env);
+      if (!canKq(me)) return json(NEED_LOGIN, 401);
+      const buf = await req.arrayBuffer();
+      if (buf.byteLength > 10 * 1024 * 1024) return json({ error: "File PDF quá lớn (tối đa 10 MB)" }, 413);
+      const head = new Uint8Array(buf.slice(0, 5));
+      if (String.fromCharCode(...head) !== "%PDF-") return json({ error: "Không phải file PDF" }, 400);
+      const file = String(url.searchParams.get("name") || id + ".pdf").slice(0, 150);
+      const at = new Date().toISOString();
+      await env.NHANSU.put("kq:pdf:" + id, buf, { metadata: { file, size: buf.byteLength, at, by: me.user } });
+      const pidx = (await env.NHANSU.get("kq:pdfidx", "json")) || {};
+      pidx[id] = { file, size: buf.byteLength, at };
+      await env.NHANSU.put("kq:pdfidx", JSON.stringify(pidx));
+      return json({ ok: true, id, size: buf.byteLength });
+    }
+    return json({ error: "Không hỗ trợ" }, 405);
   }
   // Đường dẫn tương đối của từng phiếu trong thư mục "Kết quả phân tích" (để mở file PDF trên OneDrive)
   if (p === "/api/ketqua/paths" && m === "PUT") {
@@ -524,6 +572,10 @@ async function api(req, env, url) {
     const files = ids.map((id) => String(items[id] || id).slice(0, 120));
     ids.forEach((id, i) => { del[id] = { at, by: me.user, file: files[i] }; });
     await env.NHANSU.put("kq:del", JSON.stringify(del));
+    // xóa luôn bản PDF lưu trên web (nếu có)
+    const pidx = (await env.NHANSU.get("kq:pdfidx", "json")) || {};
+    const hasPdf = ids.filter((id) => pidx[id]);
+    if (hasPdf.length) { await Promise.all(hasPdf.map((id) => env.NHANSU.delete("kq:pdf:" + id))); hasPdf.forEach((id) => delete pidx[id]); await env.NHANSU.put("kq:pdfidx", JSON.stringify(pidx)); }
     await addLog(env, me, "kq.delete", { n: ids.length, note: String(b.reason || "").slice(0, 200) }, { files });
     return json({ ok: true, n: ids.length, at });
   }
@@ -538,6 +590,7 @@ async function api(req, env, url) {
       cursor = l.list_complete ? null : l.cursor;
     } while (cursor);
     await env.NHANSU.delete("kq:del");
+    await env.NHANSU.delete("kq:index");
     await addLog(env, me, "kq.reset", { n });
     return json({ ok: true, deleted: n });
   }
