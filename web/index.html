@@ -213,6 +213,33 @@ html:not(.is-admin) .xa-adm{display:none!important}
 .xa-bar select{padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;font:inherit;font-size:13px}
 .xa-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
 .xa-ov.show{display:flex}
+/* Màn hình đăng nhập: ảnh Nhà máy Đạm Phú Mỹ + lời chào (người dùng yêu cầu 05/12/2026) */
+#ovAuth{background:linear-gradient(rgba(10,28,40,.55),rgba(10,28,40,.7)),url(dpm-login.jpg) center/cover;backdrop-filter:blur(2px)}
+.lg-card{display:grid;grid-template-columns:1.15fr 1fr;width:min(900px,100%);min-height:480px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);animation:lgIn .35s ease-out}
+@keyframes lgIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.lg-hero{position:relative;background:url(dpm-login.jpg) 42% center/cover}
+.lg-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,40,52,.05) 25%,rgba(13,40,52,.85) 100%)}
+.lg-hero::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;z-index:2;background:linear-gradient(90deg,#2F6F70,#549B9C 35%,#009D48 65%,#DF6437)}
+.lg-hero-in{position:absolute;left:0;right:0;bottom:0;padding:28px 30px;color:#fff;z-index:1}
+.lg-kicker{display:inline-block;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:4px 10px;border-radius:99px;margin-bottom:12px}
+.lg-hero h2{margin:0;font-size:19px;font-weight:500;line-height:1.35;text-shadow:0 2px 10px rgba(0,0,0,.4)}
+.lg-hero h2 b{display:block;font-size:32px;font-weight:800;letter-spacing:.01em;margin-top:2px}
+.lg-hero h2 span{display:block;font-size:17px;font-weight:600;color:#FFD6C4;margin-top:2px}
+.lg-form{position:relative;padding:40px 34px 28px;display:flex;flex-direction:column;justify-content:center;color:#1f2937}
+.lg-form h3{margin:0;font-size:24px;color:#1F4F50}
+.lg-form p{margin:4px 0 18px;font-size:14px;color:#DF6437;font-weight:600}
+.lg-form label{display:block;font-size:12.5px;font-weight:600;color:#374151;margin:10px 0 5px}
+.lg-form input{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid #d1d5db;border-radius:10px;font:inherit;font-size:14.5px;background:#f9fbfb}
+.lg-form input:focus{outline:2px solid #549B9C;border-color:transparent;background:#fff}
+.lg-pw{position:relative}.lg-pw input{padding-right:42px}
+.lg-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;font-size:15px;opacity:.55;padding:6px}
+.lg-eye:hover{opacity:1}
+.lg-btn{margin-top:16px;padding:12px;border:0;border-radius:10px;font:inherit;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(90deg,#1F4F50,#2F6F70 55%,#549B9C);box-shadow:0 6px 16px rgba(47,111,112,.35);transition:transform .1s,box-shadow .15s}
+.lg-btn:hover{box-shadow:0 8px 22px rgba(47,111,112,.45)}.lg-btn:active{transform:translateY(1px)}.lg-btn:disabled{opacity:.6;cursor:wait}
+.lg-x{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;border:1px solid #e5e7eb;background:#fff;cursor:pointer;color:#6b7280;font-size:13px}
+.lg-x:hover{background:#f3f4f6;color:#111}
+.lg-note{margin-top:16px;font-size:11.5px;color:#9ca3af;line-height:1.45}
+@media (max-width:720px){.lg-card{grid-template-columns:1fr;min-height:0;max-height:calc(100vh - 24px);overflow:auto}.lg-hero{min-height:220px}.lg-hero h2 b{font-size:26px}.lg-form{padding:26px 22px 22px}}
 .xa-dlg{background:#fff;color:#1f2937;border-radius:14px;width:min(380px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);padding:22px}
 .xa-dlg h3{margin:0 0 4px;font-size:17px;color:var(--teal-dd)}
 .xa-dlg p{margin:0 0 14px;font-size:12.5px;color:#6b7280}
@@ -263,10 +290,14 @@ html:not(.is-admin) .xa-adm{display:none!important}
 <div class="wrap"><div class="sheet" id="sheet"></div></div>
 <iframe id="hrFrame" class="xframe" title="Nhân sự Xưởng Phụ Trợ"></iframe>
 <iframe id="kqFrame" class="xframe" title="Kết quả phân tích Xưởng Phụ Trợ" allow="fullscreen; clipboard-write" allowfullscreen></iframe>
-<div class="xa-ov" id="ovAuth"><form class="xa-dlg" id="fmAuth" autocomplete="on"><h3>Đăng nhập</h3><p>Dành cho quản trị viên và các tài khoản được cấp quyền (ví dụ nạp phiếu Kết quả phân tích).</p>
-<label for="auUser">Tên đăng nhập</label><input id="auUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
-<label for="auPass">Mật khẩu</label><input id="auPass" name="password" type="password" autocomplete="current-password" required>
-<div class="xa-err" id="auErr"></div><div class="xa-act"><button type="button" data-xclose>Hủy</button><button type="submit" class="pri" id="auOk">Đăng nhập</button></div></form></div>
+<div class="xa-ov" id="ovAuth"><div class="lg-card">
+<div class="lg-hero"><div class="lg-hero-in"><div class="lg-kicker">PVFCCo · Nhà máy Đạm Phú Mỹ</div><h2>Chào mừng bạn đến với<br><b>Xưởng Phụ trợ</b><span>Nhà máy Đạm Phú Mỹ</span></h2></div></div>
+<form class="lg-form" id="fmAuth" autocomplete="on"><button type="button" class="lg-x" data-xclose aria-label="Đóng">✕</button>
+<h3>Đăng nhập</h3><p>Vui lòng đăng nhập để tiếp tục</p>
+<label for="auUser">Tên đăng nhập</label><input id="auUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required placeholder="Nhập tên đăng nhập">
+<label for="auPass">Mật khẩu</label><div class="lg-pw"><input id="auPass" name="password" type="password" autocomplete="current-password" required placeholder="Nhập mật khẩu"><button type="button" class="lg-eye" id="auEye" aria-label="Hiện mật khẩu" title="Hiện/ẩn mật khẩu">👁</button></div>
+<div class="xa-err" id="auErr"></div><button type="submit" class="lg-btn" id="auOk">Đăng nhập</button>
+<div class="lg-note">Dành cho quản trị viên và tài khoản được cấp quyền. Xem bảng tin, nhân sự, kết quả phân tích không cần đăng nhập.</div></form></div></div>
 <div class="xa-ov" id="ovPw"><form class="xa-dlg" id="fmPw" autocomplete="off"><h3 id="pwTitle">Tài khoản quản trị</h3><p id="pwDesc">Đổi tên đăng nhập và/hoặc mật khẩu. Mật khẩu mới cần ít nhất 8 ký tự.</p>
 <div id="pwUserWrap"><label for="pwUser">Tên đăng nhập</label><input id="pwUser" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>
 <label for="pwCur">Mật khẩu hiện tại</label><input id="pwCur" type="password" autocomplete="current-password" required>
@@ -804,6 +835,7 @@ $("fmAuth").onsubmit=async e=>{e.preventDefault();$("auOk").disabled=true;$("auE
   try{const j=await authApi("login",{username:$("auUser").value,password:$("auPass").value});$("ovAuth").classList.remove("show");$("auPass").value="";setAuth(j);try{localStorage.setItem("xpt_user",j.user)}catch(err){}xaToast(j.role==="admin"?"Đã đăng nhập quản trị":"Đã đăng nhập – bạn có thể nạp phiếu ở tab Kết quả phân tích");}
   catch(err){$("auErr").textContent=err.message;}finally{$("auOk").disabled=false;}};
 $("btnLogout").onclick=async()=>{$("authMenu").classList.remove("show");try{await authApi("logout",{});}catch(e){}setAuth(null);xaToast("Đã đăng xuất");};
+$("auEye").onclick=()=>{const i=$("auPass");i.type=i.type==="password"?"text":"password";i.focus();};
 $("btnChangePw").onclick=()=>{$("authMenu").classList.remove("show");$("fmPw").reset();$("pwUser").value=AUTH_USER||"";$("pwErr2").textContent="";
   const adm=AUTH_ROLE==="admin";$("pwUserWrap").style.display=adm?"":"none";$("pwTitle").textContent=adm?"Tài khoản quản trị":"Đổi mật khẩu";
   $("pwDesc").textContent=adm?"Đổi tên đăng nhập và/hoặc mật khẩu. Mật khẩu mới cần ít nhất 8 ký tự.":"Tài khoản "+AUTH_USER+". Mật khẩu mới cần ít nhất 8 ký tự.";xaOpen("ovPw");};
