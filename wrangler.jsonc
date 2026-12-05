@@ -1,5 +1,5 @@
 {
-  // Web Xưởng Phụ Trợ: file tĩnh trong web/ + src/worker.js cho /api/* (đăng nhập quản trị, dữ liệu Nhân sự).
+  // Web Xưởng Phụ Trợ: file tĩnh trong web/ + src/worker.js. run_worker_first = true: mọi yêu cầu qua worker để bắt buộc đăng nhập (05/12/2026).
   "name": "xuongphutrodpm",
   "compatibility_date": "2026-10-01",
   "main": "src/worker.js",
@@ -7,7 +7,7 @@
     "directory": "./web",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": true
   },
   // Kho lưu dữ liệu: không ghi id, Wrangler tự tạo khi triển khai lần đầu và giữ liên kết các lần sau.
   "kv_namespaces": [{ "binding": "NHANSU" }],

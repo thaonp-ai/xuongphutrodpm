@@ -18,6 +18,12 @@
 //   kq    = tài khoản phụ trong KV "users": chỉ nạp phiếu tab Kết quả phân tích, xem lịch sử của chính mình.
 //   GET/POST /api/users, /api/users/update, /api/users/delete (chỉ admin)
 //   GET /api/log, GET /api/log/item?k=… (lịch sử; mỗi sự kiện 1 khóa KV, tóm tắt nằm trong metadata)
+//   view  = tài khoản phụ "Chỉ xem" (05/12/2026): chỉ xem web.
+//
+// BẮT BUỘC ĐĂNG NHẬP MỚI XEM WEB (người dùng yêu cầu 05/12/2026): wrangler run_worker_first = true →
+//   mọi file (trừ PUBLIC_FILES) chỉ trả khi có phiên đăng nhập; chưa đăng nhập: trang HTML → login.html, file khác → 401.
+// Thống kê truy cập: POST /api/track {tab,label} (mọi tài khoản đã đăng nhập) → KV "st:<YYYY-MM>:<user>"
+//   {user,name,role,days:{DD:{tab:n,_login:n}},labels:{tab:label},last:{tab:iso},lastAt}; GET /api/stats?m=YYYY-MM (chỉ admin).
 
 const FILE = "/data/nhansu.json";
 const TRAIN = ["TC", "DCS", "NH", "GT", "RIVER", "DEMI", "NITO", "RAW", "NH3", "XLNT", "NHR"];
@@ -63,7 +69,8 @@ async function checkPassword(env, user, password) {
   return sameBytes(h, unb64(a.hash));
 }
 
-const ROLES = { kq: "Nạp phiếu Kết quả phân tích" };
+const ROLES = { kq: "Nạp phiếu Kết quả phân tích", view: "Chỉ xem" };
+const PUBLIC_FILES = /^\/(login\.html|dpm-login\.jpg|og\.png|favicon\.ico|robots\.txt)$/;
 async function getUsers(env) { return (env.NHANSU && (await env.NHANSU.get("users", "json"))) || {}; }
 async function hashPw(pw) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -77,6 +84,20 @@ async function verifyLogin(env, user, password) {
   if (!u || u.disabled) return null;
   const h = await pbkdf2(password, unb64(u.salt), u.iter || 100000);
   return sameBytes(h, unb64(u.hash)) ? { user, role: u.role || "kq", name: u.name || user } : null;
+}
+
+// Thống kê truy cập theo tháng (giờ Việt Nam), 1 khóa / tài khoản / tháng
+async function track(env, who, tab, label) {
+  if (!env.NHANSU || !who) return;
+  const vn = new Date(Date.now() + 7 * 3600 * 1000).toISOString();
+  const key = "st:" + vn.slice(0, 7) + ":" + who.user, dd = vn.slice(8, 10);
+  const r = (await env.NHANSU.get(key, "json")) || { user: who.user, days: {}, labels: {}, last: {} };
+  r.name = who.name; r.role = who.role;
+  const d = r.days[dd] || (r.days[dd] = {});
+  d[tab] = (d[tab] || 0) + 1;
+  if (label) r.labels[tab] = String(label).slice(0, 60);
+  r.last[tab] = r.lastAt = new Date().toISOString();
+  await env.NHANSU.put(key, JSON.stringify(r));
 }
 
 // Ghi lịch sử: mỗi sự kiện 1 khóa "log:<thời điểm đảo>" để liệt kê mới nhất trước, không phải đọc-sửa-ghi.
@@ -97,9 +118,19 @@ function cookieOf(req, name) {
 
 // Phiên đăng nhập hiện tại → {user, role, name} hoặc null.
 // Đổi tên quản trị / khóa / xóa tài khoản phụ → phiên cũ hết hiệu lực ngay.
-async function sessionInfo(req, env) {
+// Bộ nhớ đệm phiên trong isolate 30 giây: mỗi lần mở trang tải ~10 file, không cần đọc KV từng file.
+const SCACHE = new Map();
+async function sessionInfo(req, env, cached) {
   const t = cookieOf(req, COOKIE);
   if (!t || !env.NHANSU || !/^[A-Za-z0-9_-]{30,}$/.test(t)) return null;
+  if (cached) {
+    const c = SCACHE.get(t);
+    if (c && c.until > Date.now()) return c.v;
+    const v = await sessionInfo(req, env, false);
+    if (SCACHE.size > 500) SCACHE.clear();
+    SCACHE.set(t, { v, until: Date.now() + 30000 });
+    return v;
+  }
   const s = await env.NHANSU.get("sess:" + t, "json");
   if (!s || s.exp <= Date.now()) return null;
   if (s.role && s.role !== "admin") {
@@ -156,7 +187,7 @@ function cleanRows(rows) {
 }
 
 const NEED_KV = { error: "Chưa có kho lưu dữ liệu (KV) trên Cloudflare." };
-const NEED_LOGIN = { error: "Cần đăng nhập quản trị", login: true };
+const NEED_LOGIN = { error: "Cần đăng nhập", login: true };
 
 async function api(req, env, url) {
   const p = url.pathname.replace(/\/+$/, "");
@@ -187,6 +218,7 @@ async function api(req, env, url) {
       const us = await getUsers(env);
       if (us[user]) { us[user].lastLogin = new Date().toISOString(); await env.NHANSU.put("users", JSON.stringify(us)); }
     }
+    await track(env, who, "_login", "Đăng nhập");
     return json(who, 200, {
       "set-cookie": `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL}`,
     });
@@ -226,6 +258,36 @@ async function api(req, env, url) {
     });
   }
 
+  // ---------- thống kê truy cập ----------
+  if (p === "/api/track" && m === "POST") {
+    const me = await sessionInfo(req, env);
+    if (!me) return json(NEED_LOGIN, 401);
+    const b = await body();
+    const tab = String(b.tab || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
+    if (!tab) return json({ error: "Thiếu tab" }, 400);
+    await track(env, me, tab, b.label);
+    return json({ ok: true });
+  }
+  if (p === "/api/stats" && m === "GET") {
+    const me = await sessionInfo(req, env);
+    if (!me || me.role !== "admin") return json({ error: "Chỉ quản trị viên" }, 403);
+    const months = new Set(), names = [];
+    let cursor;
+    do {
+      const l = await env.NHANSU.list({ prefix: "st:", cursor, limit: 1000 });
+      l.keys.forEach((k) => { months.add(k.name.slice(3, 10)); names.push(k.name); });
+      cursor = l.list_complete ? null : l.cursor;
+    } while (cursor);
+    const vn = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
+    const mon = /^\d{4}-\d{2}$/.test(url.searchParams.get("m") || "") ? url.searchParams.get("m") : vn;
+    const recs = (await Promise.all(names.filter((n) => n.startsWith("st:" + mon + ":")).slice(0, 200).map((n) => env.NHANSU.get(n, "json")))).filter(Boolean);
+    const us = await getUsers(env), a = await getAccount(env);
+    const accounts = [{ user: a ? a.user : "admin", name: "Quản trị viên", role: "admin" }]
+      .concat(Object.keys(us).sort().map((k) => ({ user: k, name: us[k].name || k, role: us[k].role || "kq", disabled: !!us[k].disabled })));
+    months.add(vn);
+    return json({ month: mon, months: [...months].sort().reverse(), records: recs, accounts, roles: ROLES });
+  }
+
   // ---------- tài khoản phụ (chỉ quản trị viên) ----------
   if (p.startsWith("/api/users")) {
     if (!env.NHANSU) return json(NEED_KV, 503);
@@ -245,7 +307,7 @@ async function api(req, env, url) {
       if (us[username] || (a && a.user === username)) return json({ error: "Tên đăng nhập đã tồn tại" }, 400);
       if (String(b.password || "").length < 8) return json({ error: "Mật khẩu cần ít nhất 8 ký tự" }, 400);
       if (Object.keys(us).length >= 50) return json({ error: "Tối đa 50 tài khoản" }, 400);
-      const role = ROLES[b.role] ? b.role : "kq";
+      const role = ROLES[b.role] ? b.role : "view";
       us[username] = { name: name || username, role, ...(await hashPw(b.password)), createdAt: new Date().toISOString(), createdBy: me.user };
       await env.NHANSU.put("users", JSON.stringify(us));
       await addLog(env, me, "user.create", { note: username + (name ? " (" + name + ")" : "") });
@@ -272,7 +334,7 @@ async function api(req, env, url) {
         if (!us[un]) {
           if (!pw) { res.push({ ...out, error: "Tài khoản mới cần mật khẩu" }); continue; }
           if (Object.keys(us).length >= 50) { res.push({ ...out, error: "Tối đa 50 tài khoản" }); continue; }
-          us[un] = { name: nm || un, role: "kq", ...(await hashPw(pw)), disabled: r.disabled === true,
+          us[un] = { name: nm || un, role: ROLES[r.role] ? r.role : "view", ...(await hashPw(pw)), disabled: r.disabled === true,
             createdAt: new Date().toISOString(), createdBy: me.user };
           res.push({ ...out, act: "create" });
           continue;
@@ -281,6 +343,7 @@ async function api(req, env, url) {
         if (nm && nm !== us[un].name) { us[un].name = nm; ch.push("tên"); }
         if (pw) { Object.assign(us[un], await hashPw(pw)); ch.push("mật khẩu"); }
         if (typeof r.disabled === "boolean" && r.disabled !== !!us[un].disabled) { us[un].disabled = r.disabled; ch.push(r.disabled ? "khóa" : "mở khóa"); }
+        if (r.role && ROLES[r.role] && r.role !== (us[un].role || "kq")) { us[un].role = r.role; ch.push("quyền"); }
         res.push({ ...out, act: ch.length ? "update" : "same", changes: ch });
       }
       await env.NHANSU.put("users", JSON.stringify(us));
@@ -298,6 +361,7 @@ async function api(req, env, url) {
         Object.assign(us[username], await hashPw(b.password)); ch.push("đặt lại mật khẩu");
       }
       if (b.disabled !== undefined && !!b.disabled !== !!us[username].disabled) { us[username].disabled = !!b.disabled; ch.push(b.disabled ? "khóa" : "mở khóa"); }
+      if (b.role && ROLES[b.role] && b.role !== (us[username].role || "kq")) { us[username].role = b.role; ch.push("quyền: " + ROLES[b.role]); }
       await env.NHANSU.put("users", JSON.stringify(us));
       if (ch.length) await addLog(env, me, "user.update", { note: username + ": " + ch.join(", ") });
       return json({ ok: true, users: pub() });
@@ -338,6 +402,7 @@ async function api(req, env, url) {
 
   // ---------- nhân sự ----------
   if (p === "/api/nhansu" && m === "GET") {
+    if (!(await sessionInfo(req, env, true))) return json(NEED_LOGIN, 401);
     const d = await current(env, req);
     return json({ ...d, canEdit: !!env.NHANSU });
   }
@@ -372,6 +437,7 @@ async function api(req, env, url) {
   // GET ghép các khóa thành {"batches":[...]} mà không parse (tiết kiệm CPU); trang tự gộp, khóa sau đè khóa trước.
   if (p === "/api/ketqua" && m === "GET") {
     if (!env.NHANSU) return json({ batches: [] });
+    if (!(await sessionInfo(req, env, true))) return json(NEED_LOGIN, 401);
     const keys = [];
     let cursor;
     do {
@@ -471,6 +537,22 @@ export default {
       try { return await api(req, env, url); }
       catch (e) { return json({ error: "Lỗi máy chủ: " + (e && e.message) }, 500); }
     }
-    return env.ASSETS.fetch(req);
+    // Bắt buộc đăng nhập mới xem web
+    if (PUBLIC_FILES.test(url.pathname)) return env.ASSETS.fetch(req);
+    let me = null;
+    try { me = await sessionInfo(req, env, true); } catch (e) {}
+    if (me) {
+      const r = await env.ASSETS.fetch(req);
+      const h = new Headers(r.headers);
+      h.set("cache-control", "private, no-cache"); h.append("vary", "Cookie");
+      return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+    }
+    const accept = req.headers.get("accept") || "";
+    const isPage = req.method === "GET" && (accept.includes("text/html") || /(\/|\.html?)$/i.test(url.pathname) || !/\.[a-z0-9]{1,5}$/i.test(url.pathname));
+    if (isPage) {
+      const lp = await env.ASSETS.fetch(new Request(new URL("/login.html", req.url)));
+      return new Response(lp.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+    return new Response("Cần đăng nhập", { status: 401, headers: { "cache-control": "no-store" } });
   },
 };

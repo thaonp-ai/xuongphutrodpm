@@ -30,7 +30,7 @@ ws["A3"] = "⚠ Sau khi tải lên xong, nên xóa cột Mật khẩu trong file
 ws["A3"].font = Font(bold=True, size=10, color=ORANGE)
 
 heads = ["STT", "Tên đăng nhập", "Họ tên / ghi chú", "Mật khẩu", "Quyền", "Trạng thái", "Xóa tài khoản"]
-widths = [6, 20, 32, 18, 30, 14, 14]
+widths = [6, 20, 32, 18, 32, 14, 14]
 fills = [TEALD, TEALD, TEALD, ORANGE, NAVY, GREEN, "C23131"]
 for i, (h, w, f) in enumerate(zip(heads, widths, fills), 1):
     c = ws.cell(row=4, column=i, value=h)
@@ -50,10 +50,15 @@ for r in range(5, 5 + N):
         if (r - 5) % 2: c.fill = alt
         c.alignment = Alignment(vertical="center", horizontal="center" if col in (1, 6, 7) else "left")
     ws.cell(row=r, column=1, value=f'=IF(B{r}="","",ROW()-4)')
-    ws.cell(row=r, column=5, value=f'=IF(B{r}="","","Nạp phiếu Kết quả phân tích")').font = Font(color="6B7280")
+    # cột Quyền: chọn Chỉ xem / Nạp phiếu Kết quả phân tích (để trống: tài khoản mới = Chỉ xem, tài khoản cũ giữ nguyên)
     ws.cell(row=r, column=2).number_format = "@"
     ws.cell(row=r, column=4).number_format = "@"
 
+dvq = DataValidation(type="list", formula1='"Chỉ xem,Nạp phiếu Kết quả phân tích"', allow_blank=True,
+                     promptTitle="Quyền", prompt="Chỉ xem: chỉ xem web. Nạp phiếu: xem + nạp phiếu tab Kết quả phân tích")
+dvq.showInputMessage = True
+dvq.add(f"E5:E{4+N}")
+ws.add_data_validation(dvq)
 dv1 = DataValidation(type="list", formula1='"Đang dùng,Khóa"', allow_blank=True)
 dv1.add(f"F5:F{4+N}")
 dv2 = DataValidation(type="list", formula1='"x"', allow_blank=True,
@@ -85,12 +90,12 @@ rows = [
     ("Tên đăng nhập", "Bắt buộc. 3–32 ký tự viết liền, không dấu: chữ, số, dấu chấm, gạch dưới, gạch ngang. Web tự đổi thành chữ thường. Không trùng tên quản trị viên."),
     ("Họ tên / ghi chú", "Tên người dùng hoặc ghi chú (vd: Nguyễn Văn A – Kíp 1). Hiện trong lịch sử tải lên."),
     ("Mật khẩu", "Tài khoản MỚI: bắt buộc, ít nhất 8 ký tự. Tài khoản đã có: để trống = giữ mật khẩu cũ, điền = đặt lại mật khẩu."),
-    ("Quyền", "Tự điền: Nạp phiếu Kết quả phân tích (tài khoản phụ chỉ được nạp phiếu ở tab Kết quả phân tích)."),
+    ("Quyền", "Chọn: Chỉ xem (chỉ xem web) hoặc Nạp phiếu Kết quả phân tích (xem + nạp phiếu tab Kết quả phân tích). Để trống: tài khoản mới = Chỉ xem, tài khoản đã có giữ nguyên quyền."),
     ("Trạng thái", "Đang dùng / Khóa. Để trống = Đang dùng với tài khoản mới, giữ nguyên với tài khoản đã có. Khóa → bị đăng xuất ngay, không đăng nhập được."),
     ("Xóa tài khoản", "Gõ x để xóa tài khoản khỏi web. Lịch sử tải lên của tài khoản đó vẫn được giữ."),
     ("Tải lên", "Đăng nhập web bằng tài khoản quản trị → 👤 ▾ → 👥 Quản lý tài khoản → 📥 Nhập từ Excel → chọn file này → xem tóm tắt và bấm OK."),
     ("Lưu ý", "Tài khoản đang có trên web mà không có trong file thì GIỮ NGUYÊN. Sau khi tải lên, nên xóa cột Mật khẩu trong file."),
-    ("Ví dụ", "kythuat1 | Nguyễn Văn A – Kíp 1 | Phutro@2026 | | Đang dùng |"),
+    ("Ví dụ", "kythuat1 | Nguyễn Văn A – Kíp 1 | Phutro@2026 | Chỉ xem | Đang dùng |"),
 ]
 for i, (a, b) in enumerate(rows, 3):
     g.cell(row=i, column=1, value=a).font = Font(bold=True, color=TEALD)

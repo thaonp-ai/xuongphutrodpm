@@ -200,13 +200,21 @@ html:not(.is-admin) .xa-adm{display:none!important}
 .xa-tbl .acts button,.xa-sm{padding:5px 9px;border-radius:7px;border:1px solid #d1d5db;background:#fff;font:inherit;font-size:12px;cursor:pointer;margin-left:4px}
 .xa-tbl .acts button:hover,.xa-sm:hover{background:#eef5f5}
 .xa-tbl .acts button.del{color:#c23131;border-color:#f2c9c9}
+.xa-role{padding:5px 6px;border:1px solid #d1d5db;border-radius:7px;font:inherit;font-size:12.5px;background:#F3F9F9}
 .xa-tag{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:#E6F2F2;color:var(--teal-dd);white-space:nowrap}
 .xa-tag.or{background:#FDEEE7;color:#C9512A}.xa-tag.nv{background:#ECEEF9;color:#354085}.xa-tag.gr{background:#E4F6EC;color:#00843C}.xa-tag.rd{background:#fbe7e6;color:#c23131}
-.xa-add{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;background:#F3F9F9;border:1px solid #D4E7E7;border-radius:10px;padding:10px 12px;margin:8px 0 4px}
+.xa-add{display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;background:#F3F9F9;border:1px solid #D4E7E7;border-radius:10px;padding:10px 12px;margin:8px 0 4px}
 .xa-add label{margin:0 0 4px}
 .xa-add input,.xa-add select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font:inherit;font-size:13.5px}
 .xa-add button{padding:9px 14px;border-radius:9px;border:0;background:var(--teal-dd);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 @media (max-width:700px){.xa-add{grid-template-columns:1fr}}
+#stTbl td.n,#stTbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+#stTbl tr.st-row{cursor:pointer}#stTbl tr.st-row:hover td{background:#F3F9F9}
+#stTbl tr.st-zero td{color:#9ca3af}
+#stTbl .bar{display:inline-block;height:6px;border-radius:3px;background:linear-gradient(90deg,#2F6F70,#549B9C);vertical-align:middle;margin-left:6px}
+#stTbl tr.st-det td{background:#f8fafb;padding:6px 12px 12px}
+.st-days{display:flex;flex-wrap:wrap;gap:6px}.st-days div{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 8px;font-size:12px;line-height:1.4}
+.st-days b{color:#1F4F50}
 .xa-files{margin:6px 0 2px;padding:8px 10px;background:#f8fafb;border-radius:8px;font-size:12px;color:#374151;max-height:220px;overflow:auto;columns:2 260px}
 .xa-files div{break-inside:avoid;padding:1px 0}
 .xa-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
@@ -281,7 +289,7 @@ html:not(.is-admin) .xa-adm{display:none!important}
     <select class="btn" id="selWeek" hidden title="Chọn tuần"></select>
     <button class="btn primary" id="btnPrint">🖨 Xuất PDF</button>
     <div id="authBox"><button class="btn" id="btnAuth" title="Đăng nhập quản trị để chỉnh sửa dữ liệu trên web">🔒 Đăng nhập</button>
-      <div class="xa-menu" id="authMenu"><div class="who">Đăng nhập: <b id="authWho"></b><div id="authRole"></div></div><button id="btnUsers" class="xa-adm">👥 Quản lý tài khoản</button><button id="btnLog">📜 Lịch sử tải lên</button><button id="btnChangePw">🔑 Đổi mật khẩu</button><button id="btnLogout">↪ Đăng xuất</button></div></div>
+      <div class="xa-menu" id="authMenu"><div class="who">Đăng nhập: <b id="authWho"></b><div id="authRole"></div></div><button id="btnUsers" class="xa-adm">👥 Quản lý tài khoản</button><button id="btnStats" class="xa-adm">📈 Thống kê truy cập</button><button id="btnLog">📜 Lịch sử tải lên</button><button id="btnChangePw">🔑 Đổi mật khẩu</button><button id="btnLogout">↪ Đăng xuất</button></div></div>
   </div>
   <div class="status" id="status"><span class="led"></span><span id="statusTxt">Chưa có dữ liệu — bấm “Mở file Excel” hoặc kéo-thả file .xlsx vào trang.</span></div>
 </div>
@@ -308,6 +316,7 @@ html:not(.is-admin) .xa-adm{display:none!important}
 <form class="xa-add" id="fmUser" autocomplete="off"><div><label for="nuUser">Tên đăng nhập</label><input id="nuUser" placeholder="vd: kythuat1" autocapitalize="off" spellcheck="false" required pattern="[A-Za-z0-9._-]{3,32}" title="3–32 ký tự: chữ không dấu, số, . _ -"></div>
 <div><label for="nuName">Họ tên / ghi chú</label><input id="nuName" placeholder="vd: Nguyễn Văn A – Kíp 1"></div>
 <div><label for="nuPass">Mật khẩu (≥ 8 ký tự)</label><input id="nuPass" type="text" minlength="8" required autocomplete="new-password"></div>
+<div><label for="nuRole">Quyền</label><select id="nuRole"><option value="view">👁 Chỉ xem</option><option value="kq">🧪 Xem + nạp phiếu KQ phân tích</option></select></div>
 <div><button type="submit" id="nuOk">＋ Tạo tài khoản</button></div></form>
 <div class="xa-bar"><a class="xa-sm" href="data/mau-tai-khoan.xlsx" download="Mau quan ly tai khoan.xlsx" style="text-decoration:none;color:inherit">⬇ Tải file Excel mẫu</a><button class="xa-sm" id="usImport" type="button">📥 Nhập từ Excel</button><input type="file" id="usFile" accept=".xlsx" hidden><span id="usInfo" style="font-size:12.5px;color:#6b7280"></span></div>
 <div class="xa-err" id="usErr"></div>
@@ -316,6 +325,10 @@ html:not(.is-admin) .xa-adm{display:none!important}
 <div class="xa-ov" id="ovLog"><div class="xa-dlg wide"><h3>📜 Lịch sử tải lên</h3><p id="lgDesc">Mỗi lần nạp phiếu hoặc chỉnh sửa dữ liệu trên web đều được ghi lại.</p>
 <div class="xa-bar"><select id="lgUser"><option value="">Tất cả tài khoản</option></select><select id="lgAct"><option value="">Mọi hoạt động</option><option value="kq">Nạp phiếu Kết quả phân tích</option><option value="nhansu">Sửa Nhân sự</option><option value="user">Quản lý tài khoản</option></select><span id="lgSum" style="font-size:12.5px;color:#6b7280"></span><span style="flex:1"></span><button class="xa-sm" id="lgReload">⟳ Tải lại</button></div>
 <div class="xa-body"><table class="xa-tbl"><thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Hoạt động</th><th style="text-align:right">Số lượng</th><th>Chi tiết</th></tr></thead><tbody id="lgBody"></tbody></table></div>
+<div class="xa-act"><button type="button" data-xclose>Đóng</button></div></div></div>
+<div class="xa-ov" id="ovStats"><div class="xa-dlg wide"><h3>📈 Thống kê truy cập</h3><p>Số lượt mỗi tài khoản vào web và vào từng tab trong tháng (mở lại cùng tab trong vòng 30 phút chỉ tính 1 lượt). Bấm vào một dòng để xem theo từng ngày.</p>
+<div class="xa-bar"><select id="stMonth"></select><span id="stSum" style="font-size:12.5px;color:#6b7280"></span><span style="flex:1"></span><button class="xa-sm" id="stReload">⟳ Tải lại</button></div>
+<div class="xa-body"><table class="xa-tbl" id="stTbl"></table></div>
 <div class="xa-act"><button type="button" data-xclose>Đóng</button></div></div></div>
 <div class="xa-toast" id="xaToast"></div>
 
@@ -803,6 +816,7 @@ function setMainTab(t){
   document.body.classList.toggle("tab-hr",on);
   document.querySelectorAll("#mainTabs a").forEach(a=>a.classList.toggle("on",a.dataset.t===t));
   for(const k in FRAMES){const f=$(FRAMES[k].id);f.classList.toggle("show",k===t);if(k===t&&!f.getAttribute("src"))f.src=FRAMES[k].src;}
+  trackTab(t);
   if(on){sizeFrame();if(!was)BT_TITLE=document.title;document.title=FRAMES[t].title;}
   else if(was){if(BT_TITLE)document.title=BT_TITLE;}
 }
@@ -826,7 +840,11 @@ function setAuth(info){info=info&&info.user?info:null;AUTH_USER=info?info.user:n
   document.querySelectorAll(".xframe").forEach(f=>{try{if(f.contentWindow)f.contentWindow.postMessage({type:"xpt-auth",user:AUTH_USER,role:AUTH_ROLE,name:AUTH_NAME},location.origin);}catch(e){}});}
 async function authApi(path,body){const r=await fetch("/api/auth/"+path,{method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",headers:body?{"content-type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
   let j={};try{j=await r.json();}catch(e){}if(!r.ok)throw new Error(j.error||("Lỗi "+r.status));return j;}
-async function refreshAuth(){try{setAuth(await authApi("me"));}catch(e){setAuth(null);}}
+// Web bắt buộc đăng nhập: hết phiên → tải lại trang để hiện màn hình đăng nhập. Lần đầu có phiên → tính 1 lượt vào tab đang mở.
+let AUTH_TRACKED=false;
+async function refreshAuth(){let j=null;try{j=await authApi("me");}catch(e){setAuth(null);return;}
+  setAuth(j);if(HOSTED&&j&&!j.user&&j.ready){location.reload();return;}
+  if(HOSTED&&j&&j.user&&!AUTH_TRACKED){AUTH_TRACKED=true;trackTab(tabFromHash());}}
 function xaOpen(id){$(id).classList.add("show");const i=$(id).querySelector("input:not([value]),input[type=password]");setTimeout(()=>i&&i.focus(),50);}
 document.querySelectorAll(".xa-ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o||e.target.closest("[data-xclose]"))o.classList.remove("show");}));
 $("btnAuth").onclick=e=>{e.stopPropagation();if(!AUTH_USER){$("auErr").textContent="";$("auPass").value="";try{$("auUser").value=localStorage.getItem("xpt_user")||""}catch(err){}xaOpen("ovAuth");setTimeout(()=>($("auUser").value?$("auPass"):$("auUser")).focus(),60);}else $("authMenu").classList.toggle("show");};
@@ -834,7 +852,8 @@ document.addEventListener("click",e=>{if(!e.target.closest("#authBox"))$("authMe
 $("fmAuth").onsubmit=async e=>{e.preventDefault();$("auOk").disabled=true;$("auErr").textContent="";
   try{const j=await authApi("login",{username:$("auUser").value,password:$("auPass").value});$("ovAuth").classList.remove("show");$("auPass").value="";setAuth(j);try{localStorage.setItem("xpt_user",j.user)}catch(err){}xaToast(j.role==="admin"?"Đã đăng nhập quản trị":"Đã đăng nhập – bạn có thể nạp phiếu ở tab Kết quả phân tích");}
   catch(err){$("auErr").textContent=err.message;}finally{$("auOk").disabled=false;}};
-$("btnLogout").onclick=async()=>{$("authMenu").classList.remove("show");try{await authApi("logout",{});}catch(e){}setAuth(null);xaToast("Đã đăng xuất");};
+$("btnLogout").onclick=async()=>{$("authMenu").classList.remove("show");try{await authApi("logout",{});}catch(e){}setAuth(null);xaToast("Đã đăng xuất");
+  if(HOSTED){try{sessionStorage.removeItem("xpt_trk")}catch(e){}setTimeout(()=>location.reload(),300);}};
 $("auEye").onclick=()=>{const i=$("auPass");i.type=i.type==="password"?"text":"password";i.focus();};
 $("btnChangePw").onclick=()=>{$("authMenu").classList.remove("show");$("fmPw").reset();$("pwUser").value=AUTH_USER||"";$("pwErr2").textContent="";
   const adm=AUTH_ROLE==="admin";$("pwUserWrap").style.display=adm?"":"none";$("pwTitle").textContent=adm?"Tài khoản quản trị":"Đổi mật khẩu";
@@ -853,12 +872,14 @@ async function xapi(path,body){const r=await fetch(path,{method:body?"POST":"GET
 let USERS=[];
 function renderUsers(){const tb=$("usBody");
   if(!USERS.length){tb.innerHTML='<tr><td colspan="6" style="color:#6b7280;padding:16px">Chưa có tài khoản phụ nào. Điền ô phía trên để tạo.</td></tr>';return;}
-  tb.innerHTML=USERS.map(u=>'<tr class="'+(u.disabled?"off":"")+'"><td><b>'+xesc(u.username)+'</b></td><td>'+xesc(u.name)+'</td><td><span class="xa-tag">🧪 '+xesc(u.roleName||u.role)+'</span></td><td>'+(u.disabled?'<span class="xa-tag rd">Đã khóa</span>':'<span class="xa-tag gr">Đang dùng</span>')+'</td><td>'+xdt(u.lastLogin)+'</td><td class="acts">'
+  tb.innerHTML=USERS.map(u=>'<tr class="'+(u.disabled?"off":"")+'"><td><b>'+xesc(u.username)+'</b></td><td>'+xesc(u.name)+'</td><td><select class="xa-role" data-u="'+xesc(u.username)+'"><option value="view"'+(u.role==="view"?" selected":"")+'>👁 Chỉ xem</option><option value="kq"'+(u.role==="kq"?" selected":"")+'>🧪 Xem + nạp phiếu</option></select></td><td>'+(u.disabled?'<span class="xa-tag rd">Đã khóa</span>':'<span class="xa-tag gr">Đang dùng</span>')+'</td><td>'+xdt(u.lastLogin)+'</td><td class="acts">'
     +'<button data-a="name" data-u="'+xesc(u.username)+'">✏️ Tên</button><button data-a="pw" data-u="'+xesc(u.username)+'">🔑 Mật khẩu</button><button data-a="lock" data-u="'+xesc(u.username)+'">'+(u.disabled?"🔓 Mở khóa":"🔒 Khóa")+'</button><button data-a="log" data-u="'+xesc(u.username)+'">📜</button><button class="del" data-a="del" data-u="'+xesc(u.username)+'">🗑</button></td></tr>').join("");}
 async function loadUsers(){$("usErr").textContent="";try{USERS=(await xapi("/api/users")).users||[];renderUsers();}catch(e){$("usErr").textContent=e.message;}}
+$("usBody").addEventListener("change",async e=>{const sl=e.target.closest("select.xa-role");if(!sl)return;$("usErr").textContent="";
+  try{const j=await xapi("/api/users/update",{username:sl.dataset.u,role:sl.value});USERS=j.users;renderUsers();xaToast("Đã đổi quyền của "+sl.dataset.u);}catch(err){$("usErr").textContent=err.message;loadUsers();}});
 $("btnUsers").onclick=()=>{$("authMenu").classList.remove("show");$("fmUser").reset();$("usBody").innerHTML="";xaOpen("ovUsers");loadUsers();};
 $("fmUser").onsubmit=async e=>{e.preventDefault();$("usErr").textContent="";$("nuOk").disabled=true;
-  try{const j=await xapi("/api/users",{username:$("nuUser").value,name:$("nuName").value,password:$("nuPass").value,role:"kq"});USERS=j.users;renderUsers();xaToast("Đã tạo tài khoản "+$("nuUser").value.trim().toLowerCase());$("fmUser").reset();}
+  try{const j=await xapi("/api/users",{username:$("nuUser").value,name:$("nuName").value,password:$("nuPass").value,role:$("nuRole").value});USERS=j.users;renderUsers();xaToast("Đã tạo tài khoản "+$("nuUser").value.trim().toLowerCase());$("fmUser").reset();}
   catch(err){$("usErr").textContent=err.message;}finally{$("nuOk").disabled=false;}};
 $("usBody").onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)return;const u=b.dataset.u,a=b.dataset.a,cur=USERS.find(x=>x.username===u)||{};$("usErr").textContent="";
   try{let j=null;
@@ -875,10 +896,10 @@ $("usFile").onchange=async()=>{const f=$("usFile").files[0];if(!f)return;$("usEr
   try{const sheets=await parseXlsx(await f.arrayBuffer());let rows=[],found=false;
     for(const nm in sheets){const R=sheets[nm].rows;const rk=Object.keys(R).map(Number).sort((a,b)=>a-b);
       const hr=rk.find(r=>Object.values(R[r]).some(v=>xnorm(v)==="ten dang nhap"));if(hr==null)continue;found=true;
-      const col={};for(const c in R[hr]){const h=xnorm(R[hr][c]);if(h==="ten dang nhap")col.u=+c;else if(h.startsWith("ho ten"))col.n=+c;else if(h.startsWith("mat khau"))col.p=+c;else if(h.startsWith("trang thai"))col.s=+c;else if(h.startsWith("xoa"))col.x=+c;}
+      const col={};for(const c in R[hr]){const h=xnorm(R[hr][c]);if(h==="ten dang nhap")col.u=+c;else if(h.startsWith("ho ten"))col.n=+c;else if(h.startsWith("mat khau"))col.p=+c;else if(h.startsWith("trang thai"))col.s=+c;else if(h.startsWith("xoa"))col.x=+c;else if(h.startsWith("quyen"))col.q=+c;}
       for(const r of rk){if(r<=hr)continue;const v=R[r],get=k=>col[k]==null||v[col[k]]==null?"":String(v[col[k]]).trim();const u=get("u");if(!u)continue;
         const st=xnorm(get("s")),x=xnorm(get("x"));
-        rows.push({row:r,username:u.toLowerCase(),name:get("n"),password:get("p"),disabled:st?/khoa/.test(st)&&!/mo khoa/.test(st):undefined,remove:!!x&&x!=="khong"&&x!=="no"});}
+        const qv=xnorm(get("q"));rows.push({row:r,role:/nap/.test(qv)?"kq":/xem/.test(qv)?"view":undefined,username:u.toLowerCase(),name:get("n"),password:get("p"),disabled:st?/khoa/.test(st)&&!/mo khoa/.test(st):undefined,remove:!!x&&x!=="khong"&&x!=="no"});}
       break;}
     if(!found)throw new Error("Không thấy cột “Tên đăng nhập” – hãy dùng file Excel mẫu.");
     if(!rows.length)throw new Error("File chưa có tài khoản nào (điền từ dòng 5).");
@@ -891,6 +912,40 @@ $("usFile").onchange=async()=>{const f=$("usFile").files[0];if(!f)return;$("usEr
     if(errs.length)$("usErr").innerHTML=errs.map(r=>"Dòng "+r.row+" ("+xesc(r.username)+"): "+xesc(r.error)).join("<br>");
     xaToast("Đã nhập danh sách tài khoản từ Excel");}
   catch(err){$("usInfo").textContent="";$("usErr").textContent=err.message;}};
+/* ----- Thống kê truy cập (người dùng yêu cầu 05/12/2026) ----- */
+// Mỗi lần vào web / chuyển tab gửi 1 lượt; cùng tab trong 30 phút (cùng trình duyệt) chỉ tính 1 lần.
+function trackTab(t){if(!HOSTED)return;try{if(!AUTH_USER)return;}catch(e){return;} // AUTH_USER khai báo sau, lúc khởi động chưa có
+  const a=document.querySelector('#mainTabs a[data-t="'+t+'"]');const label=a?a.textContent.trim():t;
+  let seen={};try{seen=JSON.parse(sessionStorage.getItem("xpt_trk")||"{}")}catch(e){}
+  if(seen[t]&&Date.now()-seen[t]<30*60*1000)return;seen[t]=Date.now();try{sessionStorage.setItem("xpt_trk",JSON.stringify(seen))}catch(e){}
+  fetch("/api/track",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({tab:t,label})}).catch(()=>{});}
+let STATS=null;
+async function openStats(m){$("authMenu").classList.remove("show");xaOpen("ovStats");$("stTbl").innerHTML='<tr><td style="color:#6b7280;padding:16px">Đang tải…</td></tr>';
+  try{STATS=await xapi("/api/stats"+(m?"?m="+encodeURIComponent(m):""));}catch(e){$("stTbl").innerHTML='<tr><td style="color:#c23131;padding:16px">'+xesc(e.message)+'</td></tr>';return;}
+  $("stMonth").innerHTML=STATS.months.map(x=>'<option value="'+x+'"'+(x===STATS.month?" selected":"")+'>Tháng '+(+x.slice(5))+'/'+x.slice(0,4)+'</option>').join("");renderStats();}
+function renderStats(){const S2=STATS,labels={},recBy={};
+  // tab theo thứ tự trên thanh tab, cộng các tab cũ/mới khác có trong dữ liệu
+  const tabs=[...document.querySelectorAll("#mainTabs a")].map(a=>{labels[a.dataset.t]=a.textContent.trim();return a.dataset.t;});
+  S2.records.forEach(r=>{recBy[r.user]=r;Object.keys(r.labels||{}).forEach(t=>{if(t!=="_login"&&!labels[t]){labels[t]=r.labels[t];tabs.push(t);}});});
+  const rows=S2.accounts.map(a=>{const r=recBy[a.user]||{days:{}};const sum={},days=Object.keys(r.days||{});let tot=0,login=0;
+    days.forEach(d=>{const x=r.days[d];for(const t in x){if(t==="_login")login+=x[t];else{sum[t]=(sum[t]||0)+x[t];tot+=x[t];}}});
+    return {a,r,sum,tot,login,nd:days.length,last:r.lastAt||null};});
+  S2.records.forEach(r=>{if(!rows.some(x=>x.a.user===r.user)){const sum={};let tot=0,login=0;Object.values(r.days).forEach(x=>{for(const t in x){if(t==="_login")login+=x[t];else{sum[t]=(sum[t]||0)+x[t];tot+=x[t];}}});rows.push({a:{user:r.user,name:r.name,role:r.role,gone:true},r,sum,tot,login,nd:Object.keys(r.days).length,last:r.lastAt});}});
+  rows.sort((x,y)=>y.tot-x.tot||y.login-x.login||x.a.user.localeCompare(y.a.user));
+  const max=Math.max(1,...rows.map(x=>x.tot)),act=rows.filter(x=>x.tot||x.login).length;
+  $("stSum").textContent=act+"/"+rows.length+" tài khoản có vào web · "+rows.reduce((s,x)=>s+x.tot,0).toLocaleString("vi-VN")+" lượt xem tab";
+  const rn={admin:"Quản trị viên",kq:"Xem + nạp phiếu",view:"Chỉ xem"};
+  $("stTbl").innerHTML='<thead><tr><th>Tài khoản</th><th>Quyền</th><th class="n">Số ngày vào</th><th class="n">Đăng nhập</th>'+tabs.map(t=>'<th class="n">'+xesc(labels[t])+'</th>').join("")+'<th class="n">Tổng lượt</th><th>Lần cuối</th></tr></thead><tbody>'+
+    rows.map((x,i)=>'<tr class="st-row'+(x.tot||x.login?"":" st-zero")+'" data-i="'+i+'"><td><b>'+xesc(x.a.user)+'</b>'+(x.a.name&&x.a.name!==x.a.user?'<div style="font-size:11.5px;color:#6b7280">'+xesc(x.a.name)+'</div>':'')+(x.a.gone?'<div style="font-size:11px;color:#c23131">đã xóa</div>':'')+'</td><td>'+(rn[x.a.role]||x.a.role)+(x.a.disabled?' · <span style="color:#c23131">khóa</span>':'')+'</td><td class="n">'+x.nd+'</td><td class="n">'+x.login+'</td>'+
+      tabs.map(t=>'<td class="n">'+(x.sum[t]||'<span style="color:#d1d5db">0</span>')+'</td>').join("")+'<td class="n"><b>'+x.tot+'</b><span class="bar" style="width:'+Math.round(60*x.tot/max)+'px"></span></td><td style="white-space:nowrap">'+(x.last?xdt(x.last):'<span style="color:#9ca3af">Chưa vào</span>')+'</td></tr>').join("")+'</tbody>';
+  $("stTbl")._rows=rows;$("stTbl")._tabs=tabs;$("stTbl")._labels=labels;}
+$("stTbl").onclick=e=>{const tr=e.target.closest("tr.st-row");if(!tr)return;const nx=tr.nextElementSibling;if(nx&&nx.classList.contains("st-det")){nx.remove();return;}
+  const x=$("stTbl")._rows[+tr.dataset.i],tabs=$("stTbl")._tabs,L=$("stTbl")._labels,mon=STATS.month,days=Object.keys(x.r.days||{}).sort();
+  const det=document.createElement("tr");det.className="st-det";
+  det.innerHTML='<td colspan="'+(tr.children.length)+'">'+(days.length?'<div class="st-days">'+days.map(d=>{const v=x.r.days[d];return '<div><b>'+d+'/'+mon.slice(5)+'</b>'+(v._login?' · 🔑 '+v._login:'')+'<br>'+tabs.filter(t=>v[t]).map(t=>xesc(L[t].replace(/^\S+\s/,""))+': '+v[t]).join(' · ')+'</div>';}).join("")+'</div>':'<span style="color:#9ca3af">Chưa vào web trong tháng này.</span>')+'</td>';
+  tr.after(det);};
+$("stMonth").onchange=()=>openStats($("stMonth").value);$("stReload").onclick=()=>openStats($("stMonth").value);
+$("btnStats").onclick=()=>openStats();
 // Lịch sử: các gói của cùng 1 lần nạp (cùng mã "up") gộp thành 1 dòng
 const ACTS={"kq.upload":["🧪 Nạp phiếu Kết quả phân tích",""],"kq.reset":["🧪 Xóa toàn bộ phiếu đã nạp","rd"],"nhansu.save":["👥 Lưu dữ liệu Nhân sự","nv"],"nhansu.restore":["👥 Khôi phục Nhân sự từ file","nv"],"user.create":["➕ Tạo tài khoản","or"],"user.update":["✏️ Sửa tài khoản","or"],"user.delete":["🗑 Xóa tài khoản","rd"],"user.import":["📥 Nhập tài khoản từ Excel","or"],"kq.delete":["🗑 Xóa phiếu khỏi web","rd"]};
 let LOG=[],LOGALL=false;
