@@ -23,7 +23,8 @@
 // BẮT BUỘC ĐĂNG NHẬP MỚI XEM WEB (người dùng yêu cầu 05/12/2026): wrangler run_worker_first = true →
 //   mọi file (trừ PUBLIC_FILES) chỉ trả khi có phiên đăng nhập; chưa đăng nhập: trang HTML → login.html, file khác → 401.
 // Thống kê truy cập: POST /api/track {tab,label} (mọi tài khoản đã đăng nhập) → KV "st:<YYYY-MM>:<user>"
-//   {user,name,role,days:{DD:{tab:n,_login:n}},labels:{tab:label},last:{tab:iso},lastAt}; GET /api/stats?m=YYYY-MM (chỉ admin).
+//   {user,name,role,days:{DD:{tab:n,_login:n,_t:[["HH:MM",tab]],_d:{tab:giây}}},labels:{tab:label},last:{tab:iso},lastAt}; GET /api/stats?m=YYYY-MM (chỉ admin).
+//   Thời gian xem: trình duyệt đếm giây trang đang hiện + có thao tác (ngừng sau 10 phút không thao tác), gửi kèm lượt kế tiếp hoặc khi rời trang.
 
 const FILE = "/data/nhansu.json";
 const TRAIN = ["TC", "DCS", "NH", "GT", "RIVER", "DEMI", "NITO", "RAW", "NH3", "XLNT", "NHR"];
@@ -87,16 +88,28 @@ async function verifyLogin(env, user, password) {
 }
 
 // Thống kê truy cập theo tháng (giờ Việt Nam), 1 khóa / tài khoản / tháng
-async function track(env, who, tab, label) {
+// days[DD] = {tab: số lượt, _login: n, _t: [[giờ "HH:MM", tab], …] (≤60/ngày), _d: {tab: số giây xem}}
+async function track(env, who, tab, label, dur) {
   if (!env.NHANSU || !who) return;
   const vn = new Date(Date.now() + 7 * 3600 * 1000).toISOString();
   const key = "st:" + vn.slice(0, 7) + ":" + who.user, dd = vn.slice(8, 10);
   const r = (await env.NHANSU.get(key, "json")) || { user: who.user, days: {}, labels: {}, last: {} };
   r.name = who.name; r.role = who.role;
   const d = r.days[dd] || (r.days[dd] = {});
-  d[tab] = (d[tab] || 0) + 1;
-  if (label) r.labels[tab] = String(label).slice(0, 60);
-  r.last[tab] = r.lastAt = new Date().toISOString();
+  if (tab) {
+    d[tab] = (d[tab] || 0) + 1;
+    const t = d._t || (d._t = []);
+    if (t.length < 60) t.push([vn.slice(11, 16), tab]);
+    if (label) r.labels[tab] = String(label).slice(0, 60);
+    r.last[tab] = r.lastAt = new Date().toISOString();
+  }
+  if (dur && typeof dur === "object") { // thời gian xem (giây) mỗi tab, cộng dồn theo ngày
+    const D = d._d || (d._d = {});
+    Object.keys(dur).slice(0, 20).forEach((k) => {
+      const kk = String(k).replace(/[^a-z0-9_-]/gi, "").slice(0, 20), v = Math.round(+dur[k]);
+      if (kk && v > 0) D[kk] = (D[kk] || 0) + Math.min(v, 8 * 3600);
+    });
+  }
   await env.NHANSU.put(key, JSON.stringify(r));
 }
 
@@ -264,8 +277,9 @@ async function api(req, env, url) {
     if (!me) return json(NEED_LOGIN, 401);
     const b = await body();
     const tab = String(b.tab || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
-    if (!tab) return json({ error: "Thiếu tab" }, 400);
-    await track(env, me, tab, b.label);
+    const dur = b.dur && typeof b.dur === "object" && Object.keys(b.dur).length ? b.dur : null;
+    if (!tab && !dur) return json({ error: "Thiếu tab" }, 400);
+    await track(env, me, tab, b.label, dur);
     return json({ ok: true });
   }
   if (p === "/api/stats" && m === "GET") {
