@@ -991,7 +991,7 @@ $("stTbl").onclick=e=>{const tr=e.target.closest("tr.st-row");if(!tr)return;cons
 $("stMonth").onchange=()=>openStats($("stMonth").value);$("stReload").onclick=()=>openStats($("stMonth").value);
 $("btnStats").onclick=()=>openStats();
 // Lịch sử: các gói của cùng 1 lần nạp (cùng mã "up") gộp thành 1 dòng
-const ACTS={"kq.upload":["🧪 Nạp phiếu Kết quả phân tích",""],"kq.reset":["🧪 Xóa toàn bộ phiếu đã nạp","rd"],"nhansu.save":["👥 Lưu dữ liệu Nhân sự","nv"],"nhansu.restore":["👥 Khôi phục Nhân sự từ file","nv"],"user.create":["➕ Tạo tài khoản","or"],"user.update":["✏️ Sửa tài khoản","or"],"user.delete":["🗑 Xóa tài khoản","rd"],"user.import":["📥 Nhập tài khoản từ Excel","or"],"kq.delete":["🗑 Xóa phiếu khỏi web","rd"]};
+const ACTS={"kq.upload":["🧪 Nạp phiếu Kết quả phân tích",""],"kq.reset":["🧪 Xóa toàn bộ phiếu đã nạp","rd"],"nhansu.save":["👥 Lưu dữ liệu Nhân sự","nv"],"nhansu.restore":["👥 Khôi phục Nhân sự từ file","nv"],"user.create":["➕ Tạo tài khoản","or"],"user.update":["✏️ Sửa tài khoản","or"],"user.delete":["🗑 Xóa tài khoản","rd"],"user.import":["📥 Nhập tài khoản từ Excel","or"],"kq.delete":["🗑 Xóa phiếu khỏi web","rd"],"kq.spec":["📏 Chỉnh giới hạn min/max","nv"]};
 let LOG=[],LOGALL=false;
 async function openLog(act,user){$("authMenu").classList.remove("show");xaOpen("ovLog");$("lgAct").value=act||"";$("lgUser").dataset.want=user||"";$("lgBody").innerHTML='<tr><td colspan="5" style="color:#6b7280;padding:16px">Đang tải…</td></tr>';
   try{const j=await xapi("/api/log");LOG=j.items||[];LOGALL=!!j.all;}catch(e){$("lgBody").innerHTML='<tr><td colspan="5" style="color:#c23131;padding:16px">'+xesc(e.message)+'</td></tr>';return;}
@@ -1005,13 +1005,13 @@ function groupLog(){const f=$("lgUser").value,a=$("lgAct").value,out=[],byUp={};
 function renderLog(){const rows=groupLog();const nUp=rows.filter(r=>r.act==="kq.upload").reduce((s,r)=>s+r.n,0);
   $("lgSum").textContent=rows.length+" mục"+(nUp?" · "+nUp.toLocaleString("vi-VN")+" phiếu đã nạp":"");
   $("lgBody").innerHTML=rows.length?rows.map((r,i)=>{const a=ACTS[r.act]||[r.act,""];
-    return '<tr><td style="white-space:nowrap">'+xdt(r.at)+'</td><td><b>'+xesc(r.user)+'</b>'+(r.name&&r.name!==r.user&&r.role!=="admin"?'<div style="font-size:11.5px;color:#6b7280">'+xesc(r.name)+'</div>':r.role==="admin"?'<div style="font-size:11.5px;color:#6b7280">Quản trị viên</div>':'')+'</td><td><span class="xa-tag '+a[1]+'">'+a[0]+'</span>'+(r.note?'<div style="font-size:12px;color:#4b5563;margin-top:3px">'+xesc(r.note)+'</div>':'')+'</td><td style="text-align:right">'+(r.n?r.n.toLocaleString("vi-VN"):"")+'</td><td>'+(r.act==="kq.upload"||r.act==="kq.delete"?'<button class="xa-sm" data-i="'+i+'">📄 Xem tên phiếu</button><div class="xa-files" id="lgf'+i+'" hidden></div>':'')+'</td></tr>';}).join("")
+    return '<tr><td style="white-space:nowrap">'+xdt(r.at)+'</td><td><b>'+xesc(r.user)+'</b>'+(r.name&&r.name!==r.user&&r.role!=="admin"?'<div style="font-size:11.5px;color:#6b7280">'+xesc(r.name)+'</div>':r.role==="admin"?'<div style="font-size:11.5px;color:#6b7280">Quản trị viên</div>':'')+'</td><td><span class="xa-tag '+a[1]+'">'+a[0]+'</span>'+(r.note?'<div style="font-size:12px;color:#4b5563;margin-top:3px">'+xesc(r.note)+'</div>':'')+'</td><td style="text-align:right">'+(r.n?r.n.toLocaleString("vi-VN"):"")+'</td><td>'+(r.act==="kq.upload"||r.act==="kq.delete"||r.act==="kq.spec"?'<button class="xa-sm" data-i="'+i+'">'+(r.act==="kq.spec"?"📄 Xem chi tiết":"📄 Xem tên phiếu")+'</button><div class="xa-files" id="lgf'+i+'" hidden></div>':'')+'</td></tr>';}).join("")
     :'<tr><td colspan="5" style="color:#6b7280;padding:16px">Chưa có hoạt động nào.</td></tr>';
   $("lgBody")._rows=rows;}
 $("lgUser").onchange=renderLog;$("lgAct").onchange=renderLog;$("lgReload").onclick=()=>openLog($("lgAct").value,$("lgUser").value);
 $("btnLog").onclick=()=>openLog("");
 $("lgBody").onclick=async e=>{const b=e.target.closest("button[data-i]");if(!b)return;const i=+b.dataset.i,r=$("lgBody")._rows[i],box=$("lgf"+i);
-  if(!box.hidden){box.hidden=true;b.textContent="📄 Xem tên phiếu";return;}box.hidden=false;b.textContent="▲ Ẩn";if(box.dataset.done)return;box.textContent="Đang tải…";
+  if(!box.hidden){box.hidden=true;b.textContent=$("lgBody")._rows[i].act==="kq.spec"?"📄 Xem chi tiết":"📄 Xem tên phiếu";return;}box.hidden=false;b.textContent="▲ Ẩn";if(box.dataset.done)return;box.textContent="Đang tải…";
   try{const fs=[];for(const k of r.keys){const v=await xapi("/api/log/item?k="+encodeURIComponent(k));(v.files||[]).forEach(f=>fs.push(f));}
     fs.sort((a,b)=>a.localeCompare(b,"vi"));box.innerHTML=fs.map(f=>'<div>'+xesc(f)+'</div>').join("")||"(không có)";box.dataset.done=1;}catch(err){box.textContent=err.message;}};
 document.querySelectorAll(".xframe").forEach(f=>f.addEventListener("load",()=>setAuth(AUTH_USER?{user:AUTH_USER,role:AUTH_ROLE,name:AUTH_NAME}:null)));

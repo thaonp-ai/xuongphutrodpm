@@ -542,7 +542,8 @@ async function api(req, env, url) {
     const paths = (await env.NHANSU.get("kq:paths")) || "{}";
     const del = (await env.NHANSU.get("kq:del")) || "{}";
     const pdfs = (await env.NHANSU.get("kq:pdfidx")) || "{}";
-    return new Response('{"batches":[' + vals.filter(Boolean).join(",") + '],"paths":' + paths + ',"deleted":' + del + ',"pdfs":' + pdfs + "}", {
+    const specs = (await env.NHANSU.get("kq:spec")) || "{}";
+    return new Response('{"batches":[' + vals.filter(Boolean).join(",") + '],"paths":' + paths + ',"deleted":' + del + ',"pdfs":' + pdfs + ',"specs":' + specs + "}", {
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
     });
   }
@@ -575,6 +576,32 @@ async function api(req, env, url) {
   // PUT /api/ketqua/pdf?id=…&name=… (thân = file PDF, ≤10MB; admin hoặc kq) → KV "kq:pdf:<id>" (metadata {file,size,at,by})
   //   + danh mục KV "kq:pdfidx" {id:{file,size,at}} (GET /api/ketqua trả về "pdfs").
   // GET /api/ketqua/pdf?id=… (mọi tài khoản đã đăng nhập) → mở PDF ngay trên trình duyệt.
+  // PUT /api/ketqua/spec {set:{"<điểm mẫu>|<chỉ tiêu>":{min,max,label,comp}}, del:[khóa]} — CHỈ admin (người dùng yêu cầu 05/12/2026):
+  // quản trị viên chỉnh giới hạn min/max của từng chỉ tiêu (đè giá trị mong muốn đọc từ phiếu) → KV "kq:spec".
+  if (p === "/api/ketqua/spec" && m === "PUT") {
+    if (!env.NHANSU) return json(NEED_KV, 503);
+    const me = await sessionInfo(req, env);
+    if (!me || me.role !== "admin") return json({ error: "Chỉ quản trị viên được chỉnh giới hạn min/max" }, 403);
+    let b = {}; try { b = await req.json(); } catch (e) { return json({ error: "Dữ liệu không hợp lệ" }, 400); }
+    const cur = (await env.NHANSU.get("kq:spec", "json")) || {};
+    const at = new Date().toISOString(), num = (v) => (v === null || v === undefined || v === "" || !isFinite(+v) ? null : +v);
+    let nSet = 0, nDel = 0; const names = [];
+    for (const [k, v] of Object.entries((b && b.set) || {})) {
+      if (typeof k !== "string" || k.length > 300 || !k.includes("|") || !v) continue;
+      const min = num(v.min), max = num(v.max);
+      if (min === null && max === null) { if (cur[k]) { delete cur[k]; nDel++; } continue; }
+      if (min !== null && max !== null && min > max) continue;
+      cur[k] = { min, max, label: String(v.label || "").slice(0, 150), comp: String(v.comp || "").slice(0, 100), by: me.user, at };
+      nSet++; if (names.length < 400) names.push((v.label || k.split("|")[0]) + " · " + (v.comp || k.split("|")[1]) + ": " + (min ?? "") + " ÷ " + (max ?? ""));
+    }
+    for (const k of Array.isArray(b && b.del) ? b.del : []) if (cur[k]) { delete cur[k]; nDel++; if (names.length < 400) names.push(String(k) + ": theo phiếu"); }
+    if (Object.keys(cur).length > 20000) return json({ error: "Quá nhiều chỉ tiêu" }, 413);
+    if (nSet || nDel) {
+      await env.NHANSU.put("kq:spec", JSON.stringify(cur));
+      await addLog(env, me, "kq.spec", { n: nSet + nDel, note: (b.source === "excel" ? "Nhập từ Excel: " : "") + nSet + " chỉnh" + (nDel ? ", " + nDel + " trả về theo phiếu" : "") }, { files: names });
+    }
+    return json({ ok: true, set: nSet, del: nDel, specs: cur });
+  }
   // POST /api/ketqua/pdf/delete {ids:[…]} (admin hoặc kq): xóa bản PDF lưu trên web của các phiếu đã có file trên OneDrive
   // (người dùng yêu cầu 05/12/2026: trùng thì giữ file OneDrive, xóa bản nạp tay để tiết kiệm dung lượng). Không xóa số liệu phiếu.
   if (p === "/api/ketqua/pdf/delete" && m === "POST") {

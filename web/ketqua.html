@@ -175,6 +175,18 @@ body:not(.is-root) .root{display:none!important}
 .btn.dangerfill{background:#c23131;border-color:#c23131;color:#fff}.btn.dangerfill:disabled{opacity:.5;cursor:not-allowed}
 #mdlg .box{width:min(980px,100%)}
 #mdlg .hd h2{color:#c23131}
+#spdlg .hd h2{color:#2F6F70}
+#spdlg .mbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:10px 0 6px}
+#spdlg .info,#mdlg .info{}
+#spdlg .info{background:#E8F3F3;border:1px solid #bcdcdc;color:#1f4f50;border-radius:9px;padding:9px 12px;margin:10px 0 4px;font-size:13px}
+#spTable{width:100%;border-collapse:collapse;font-size:13px}
+#spTable th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:7px 6px;font-size:12px;z-index:1}
+#spTable td{padding:5px 6px;border-top:1px solid var(--border);vertical-align:middle}
+#spTable input{width:88px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;font:inherit;text-align:right}
+#spTable tr.ed td{background:#FFF7E8}
+#spTable tr.cu td:nth-child(5){color:#2F6F70;font-weight:600}
+#spTable input.bad{border-color:#c23131;background:#fdecec}
+.cust-m{color:#DF6437;font-weight:700;cursor:help}
 #mdlg .info{background:#FDEEE7;border:1px solid #f6cdb9;color:#7a3416;border-radius:9px;padding:9px 12px;margin:10px 0 4px;font-size:13px}
 #mdlg .mbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 6px}
 #mdlg tr.sel td{background:#fff5f2}
@@ -192,6 +204,7 @@ body:not(.is-root) .root{display:none!important}
     </div>
     <div class="grow"></div>
     <span class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusTxt">Đang kết nối…</span></span>
+    <button class="btn root" id="btnSpec" title="Chỉnh giới hạn min/max của từng chỉ tiêu (chỉ quản trị viên), nhập/xuất bằng Excel">📏 Giới hạn min/max</button>
     <button class="btn adm" id="btnHist" title="Xem lịch sử các lần nạp phiếu">📜 Lịch sử nạp</button>
     <label class="btn adm" id="btnUploadDir" title="Chọn cả thư mục (vd “Kết quả phân tích” hoặc “THANG 11”) – trang tự bỏ qua phiếu đã nạp">📁 Nạp cả thư mục
       <input type="file" id="dirInput" webkitdirectory multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
@@ -283,6 +296,10 @@ body:not(.is-root) .root{display:none!important}
 <table id="mTable"></table></div>
 <div class="ft"><span class="sub" id="mSelTxt" style="margin-right:auto"></span><button class="btn" id="mClose2">Hủy</button><button class="btn dangerfill" id="mDo" disabled>🗑 Xóa phiếu đã chọn</button></div></div></div>
 <div class="odlg hide" id="odlg" role="dialog" aria-modal="true"><div class="box"><div class="hd"><div style="flex:1;min-width:0"><h2 id="oTitle"></h2><div class="meta" id="oMeta"></div></div><button class="btn" id="oClose">✕ Đóng</button></div><div class="bd"><table id="oTable"></table></div><div class="ft"><button class="btn" id="oChart">📈 Xem biểu đồ điểm mẫu</button><button class="btn primary" id="oClose2">Đóng</button></div></div></div>
+<div class="odlg hide" id="spdlg" role="dialog" aria-modal="true"><div class="box" style="width:min(1100px,100%)"><div class="hd"><div style="flex:1;min-width:0"><h2>📏 Giới hạn min/max của chỉ tiêu</h2><div class="meta">Chỉ quản trị viên. Để trống cả Min và Max = dùng giá trị mong muốn ghi trên phiếu (số mờ trong ô); chỉ nhập 1 ô thì ô kia lấy theo phiếu. Giá trị đã chỉnh được dùng để đánh giá Đạt/Vượt cho <b>mọi</b> kết quả (cả phiếu cũ) và vẽ dải giới hạn trên biểu đồ.</div></div><button class="btn" id="spClose">✕ Đóng</button></div>
+<div class="bd"><div class="mbar"><input type="search" id="spSearch" placeholder="Tìm điểm mẫu, chỉ tiêu, unit…" style="flex:1;min-width:240px"><label class="sub"><input type="checkbox" id="spOnly"> Chỉ chỉ tiêu đã chỉnh</label><span class="sub" id="spCount"></span></div>
+<div class="info hide" id="spInfo"></div><table id="spTable"></table></div>
+<div class="ft"><button class="btn" id="spXlsx" title="Tải toàn bộ danh sách chỉ tiêu ra Excel, điền cột Min/Max rồi nạp lại">⬇ Tải file Excel</button><label class="btn" title="Nạp file Excel đã điền cột Min/Max">📥 Nhập từ Excel<input type="file" id="spFile" accept=".xlsx" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"></label><span class="sub" id="spDirty" style="margin-right:auto;align-self:center"></span><button class="btn" id="spClose2">Hủy</button><button class="btn primary" id="spSave" disabled>💾 Lưu thay đổi</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script src="lib/kq/parser.js"></script>
 <script>
@@ -317,6 +334,29 @@ async function parsePdf(buf){
 }
 
 /* ---------------- dữ liệu dùng chung ---------------- */
+function statusOf(v, flag, sp){
+  if (v==null || !sp || flag === 'text') return 'na';
+  var st = 'ok';
+  if (flag !== '<' && flag !== 'KPH'){
+    if (sp.max!=null && (/^</.test(sp.raw||'') ? v >= sp.max : v > sp.max)) st='out';
+    if (sp.min!=null && v < sp.min) st='out';
+  } else if (sp.min!=null && sp.min>0 && v < sp.min) st='out';
+  return st;
+}
+// Giới hạn min/max do quản trị viên chỉnh (KV kq:spec, khóa "<điểm mẫu>|<chỉ tiêu>") đè giá trị mong muốn đọc từ phiếu.
+function specRawOf(o){ var f=function(x){ return String(+x).replace('.', ','); }; return o.min!=null && o.max!=null ? f(o.min)+' ÷ '+f(o.max) : o.min!=null ? '≥ '+f(o.min) : '≤ '+f(o.max); }
+function applySpecs(recs, reports, al){
+  var sp = {}; Object.keys(S.specs||{}).forEach(function(k){ var i=k.indexOf('|'), sk=k.slice(0,i); sp[(al[sk]||sk)+k.slice(i)] = S.specs[k]; });
+  var byId = {}; reports.forEach(function(R){ byId[R.id]=R; });
+  recs.forEach(function(r){
+    r.specPdf = r.specRaw;
+    var o = sp[r.sk+'|'+r.comp]; if (!o || (o.min==null && o.max==null)) return;
+    var was = r.status, raw = specRawOf(o);
+    r.spec = {min:o.min, max:o.max, raw:raw}; r.specRaw = raw; r.custom = 1;
+    r.status = statusOf(r.v, r.flag, r.spec);
+    var R = byId[r.rid]; if (R && was !== r.status){ if (was==='out') R.out--; if (r.status==='out') R.out++; }
+  });
+}
 function rebuild(){
   var recs=[], reports=[], sMap={};
   Object.keys(S.chunks).forEach(function(cid){
@@ -334,14 +374,7 @@ function rebuild(){
         var sp = KQPT.parseSpec(specRaw);
         var tm = (time||'').match(/(\d{1,2}):(\d{2})/);
         var ts = new Date(rep.date + 'T' + (tm ? ('0'+tm[1]).slice(-2)+':'+tm[2] : '12:00') + ':00').getTime();
-        var status = 'na';
-        if (res.v!=null && sp && res.flag !== 'text'){
-          status = 'ok';
-          if (res.flag !== '<' && res.flag !== 'KPH'){
-            if (sp.max!=null && (/^</.test(sp.raw) ? res.v >= sp.max : res.v > sp.max)) status='out';
-            if (sp.min!=null && res.v < sp.min) status='out';
-          } else if (sp.min!=null && sp.min>0 && res.v < sp.min) status='out';
-        }
+        var status = statusOf(res.v, res.flag, sp);
         var s = sMap[sk] || (sMap[sk] = {key:sk, names:{}, points:{}, last:0});
         s.names[name] = (s.names[name]||0)+1; if (point) s.points[point]=(s.points[point]||0)+1;
         if (ts > s.last) s.last = ts;
@@ -361,6 +394,7 @@ function rebuild(){
     dst.last=Math.max(dst.last,src.last); delete sMap[k];
   });
   recs.forEach(function(r){ if (al[r.sk]) r.sk = al[r.sk]; });
+  applySpecs(recs, reports, al);
   S.samples = Object.keys(sMap).map(function(k){ var s=sMap[k]; s.name=top(s.names); s.point=top(s.points); s.label=s.name||s.point; return s; })
     .sort(function(a,b){ return a.label.localeCompare(b.label,'vi'); });
   S.sIdx = {}; S.samples.forEach(function(s,i){ s.idx=i; S.sIdx[s.key]=s; s.unit = unitOf(s);
@@ -409,7 +443,7 @@ async function connect(){
   try { var f = await fetch('data/ketqua.json', {cache:'no-store'}); if (f.ok){ var fj = await f.json(); Object.assign(merged, fj.reports||{}); lastAt = fj.at || null; lastN = Object.keys(fj.reports||{}).length; fjPaths = fj.paths || {}; Object.keys(fj.reports||{}).forEach(function(id){ atOf[id] = fj.at || ''; }); } } catch(e){}
   try {
     var r = await fetch('/api/ketqua', {cache:'no-store', credentials:'same-origin'});
-    if (r.ok){ var j = await r.json(); S.paths = Object.assign({}, fjPaths, j.paths || {}); S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); S.pdfs = Object.assign(j.pdfs || {}, S.pdfsLocal || {}); (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
+    if (r.ok){ var j = await r.json(); S.paths = Object.assign({}, fjPaths, j.paths || {}); S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); S.pdfs = Object.assign(j.pdfs || {}, S.pdfsLocal || {}); S.specs = j.specs || {}; (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
   } catch(e){ setStatus('', 'Không tải được dữ liệu web'); }
   // Phiếu vừa nạp trong phiên này: Cloudflare KV có thể mất tới ~1 phút mới liệt kê khóa mới,
   // nên giữ bản cục bộ để số liệu cập nhật ngay, không phải tải lại trang.
@@ -834,7 +868,7 @@ function renderSample(){
   $('#sCharts').innerHTML = comps.map(function(c,i){
     var arr=byC[c], last=arr[arr.length-1], unit=(arr.filter(function(r){return r.unit;}).pop()||{}).unit||'';
     var nOut=arr.filter(function(r){return r.status==='out';}).length;
-    return '<div class="card chartcard"><div class="top"><div><h3>'+esc(c)+'</h3><div class="meta">'+[esc(unit), last.specRaw?'mong muốn '+esc(last.specRaw):'', arr.length+' lần đo', nOut?'<span class="st out clk" data-oc="'+esc(c)+'" title="Bấm để xem chi tiết">▲ '+nOut+' vượt</span>':''].filter(Boolean).join(' · ')+'</div></div><div class="last" title="Lần đo gần nhất trong khoảng thời gian đang chọn — bấm vào điểm cuối biểu đồ để xem chi tiết"><div class="lastlbl">Giá trị gần nhất</div><b'+(last.status==='out'?' style="color:var(--crit)"':'')+'>'+esc(last.raw)+'</b>'+(unit?' <span class="sub">'+esc(unit)+'</span>':'')+'<div class="meta">'+fmtDate(last.date)+(last.time?' '+esc(last.time):'')+(last.kip?' · Kíp '+esc(last.kip):'')+' · '+stHtml(last.status)+'</div></div><button class="zbtn" data-z="'+i+'" title="Phóng to toàn màn hình" aria-label="Phóng to">⛶</button></div><div class="chartbox" data-c="'+i+'"></div></div>';
+    return '<div class="card chartcard"><div class="top"><div><h3>'+esc(c)+'</h3><div class="meta">'+[esc(unit), last.specRaw?'mong muốn '+esc(last.specRaw)+(last.custom?' <span class="cust-m" title="Giới hạn do quản trị viên chỉnh (phiếu ghi: '+esc(last.specPdf||'—')+')">✎</span>':''):'', arr.length+' lần đo', nOut?'<span class="st out clk" data-oc="'+esc(c)+'" title="Bấm để xem chi tiết">▲ '+nOut+' vượt</span>':''].filter(Boolean).join(' · ')+'</div></div><div class="last" title="Lần đo gần nhất trong khoảng thời gian đang chọn — bấm vào điểm cuối biểu đồ để xem chi tiết"><div class="lastlbl">Giá trị gần nhất</div><b'+(last.status==='out'?' style="color:var(--crit)"':'')+'>'+esc(last.raw)+'</b>'+(unit?' <span class="sub">'+esc(unit)+'</span>':'')+'<div class="meta">'+fmtDate(last.date)+(last.time?' '+esc(last.time):'')+(last.kip?' · Kíp '+esc(last.kip):'')+' · '+stHtml(last.status)+'</div></div><button class="zbtn root" data-spc="'+esc(c)+'" title="Chỉnh giới hạn min/max của chỉ tiêu này" aria-label="Chỉnh min/max">✎</button><button class="zbtn" data-z="'+i+'" title="Phóng to toàn màn hình" aria-label="Phóng to">⛶</button></div><div class="chartbox" data-c="'+i+'"></div></div>';
   }).join('') || '<div class="empty">Không có chỉ tiêu dạng số</div>';
   ZOOM.list = [];
   comps.forEach(function(c,i){
@@ -885,7 +919,7 @@ function renderData(){
   dataRows = dataRows.slice().reverse();
   $('#dMeta').textContent = (fuzzyD ? '🔎 Không có kết quả khớp hoàn toàn — hiện kết quả gần đúng: ' : '') + dataRows.length.toLocaleString('vi-VN')+' kết quả'+(dataRows.length>1000?' (hiển thị 1.000 dòng mới nhất; CSV xuất đủ)':'');
   $('#dTable').innerHTML='<tr><th>Ngày</th><th>Giờ</th><th>Kíp</th><th>Điểm mẫu</th><th>Tên mẫu</th><th>Chỉ tiêu</th><th class="num">Kết quả</th><th>Đơn vị</th><th>Mong muốn</th><th>Đánh giá</th><th>Phiếu</th><th class="root"></th></tr>'+
-    dataRows.slice(0,1000).map(function(r){ var s=S.sIdx[r.sk]; return '<tr><td>'+fmtDate(r.date)+'</td><td>'+esc(r.time)+'</td><td>'+esc(r.kip)+'</td><td>'+esc(s.point)+'</td><td>'+esc(s.label)+'</td><td>'+esc(r.comp)+'</td><td class="num">'+esc(r.raw)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.specRaw)+'</td><td>'+stHtml(r.status)+'</td>'+fileCell(r.file)+'<td class="root"><button class="trash" data-rid="'+r.rid+'" title="Xóa phiếu '+esc(r.file)+' khỏi web (cả phiếu, mọi kết quả)">🗑</button></td></tr>'; }).join('');
+    dataRows.slice(0,1000).map(function(r){ var s=S.sIdx[r.sk]; return '<tr><td>'+fmtDate(r.date)+'</td><td>'+esc(r.time)+'</td><td>'+esc(r.kip)+'</td><td>'+esc(s.point)+'</td><td>'+esc(s.label)+'</td><td>'+esc(r.comp)+'</td><td class="num">'+esc(r.raw)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.specRaw)+(r.custom?' <span class="cust-m" title="Quản trị viên đã chỉnh · phiếu ghi: '+esc(r.specPdf||'—')+'">✎</span>':'')+'</td><td>'+stHtml(r.status)+'</td>'+fileCell(r.file)+'<td class="root"><button class="trash" data-rid="'+r.rid+'" title="Xóa phiếu '+esc(r.file)+' khỏi web (cả phiếu, mọi kết quả)">🗑</button></td></tr>'; }).join('');
 }
 // Thùng rác cuối mỗi dòng (chỉ quản trị viên): xóa cả phiếu chứa kết quả đó
 $('#dTable').addEventListener('click', function(e){
@@ -1078,6 +1112,139 @@ $('#dirInput').addEventListener('change', async function(e){ var f=Array.prototy
 /* ---------------- xóa phiếu (chỉ quản trị viên) ---------------- */
 var M = { sel:{}, info:'' };
 function isRoot(){ return document.body.classList.contains('is-root'); }
+/* ---------------- giới hạn min/max (người dùng yêu cầu 05/12/2026) ---------------- */
+var SP = {edit:{}, focus:null};
+function spNum(v){ if (v==null) return null; if (typeof v==='number') return isFinite(v)?v:null; v=String(v).trim().replace(/\s/g,''); if (!v) return null; if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(v)) v=v.replace(/\./g,''); v=v.replace(',', '.'); return /^-?\d*\.?\d+(e-?\d+)?$/i.test(v) ? +v : NaN; }
+function spRows(){
+  var m = {};
+  (S.recs||[]).forEach(function(r){ if (r.v==null && r.flag!=='KPH') return; var k=r.sk+'|'+r.comp, o=m[k];
+    if (!o) o = m[k] = {k:k, sk:r.sk, comp:r.comp, unit:'', pdf:'', n:0, ts:0};
+    o.n++; if (r.unit) o.unit=r.unit; if (r.ts>=o.ts){ o.ts=r.ts; if (r.specPdf) o.pdf=r.specPdf; } else if (!o.pdf && r.specPdf) o.pdf=r.specPdf; });
+  Object.keys(S.specs||{}).forEach(function(k){ if (m[k]) return; var i=k.indexOf('|'); if (!S.sIdx[k.slice(0,i)]) return; m[k]={k:k, sk:k.slice(0,i), comp:k.slice(i+1), unit:'', pdf:'', n:0, ts:0}; });
+  return Object.keys(m).map(function(k){ var o=m[k], s=S.sIdx[o.sk]||{}; o.label=s.label||o.sk; o.point=s.point||''; o.sunit=s.unit||''; o.find=SM.prep([o.label,o.point,o.comp,o.sunit].concat(Object.keys(s.names||{})).join(' | ')); return o; })
+    .sort(function(a,b){ return a.label.localeCompare(b.label,'vi') || a.comp.localeCompare(b.comp,'vi'); });
+}
+function spCur(k){ var e=SP.edit[k]; if (e) return e; var o=(S.specs||{})[k]; return o ? {min:o.min, max:o.max} : {min:null, max:null}; }
+function openSpecs(focus){
+  if (!isRoot()){ toast('Chỉ quản trị viên được chỉnh giới hạn min/max'); return; }
+  SP.edit = {}; SP.focus = focus || null; SP.rows = spRows();
+  $('#spSearch').value = ''; $('#spOnly').checked = false; $('#spInfo').classList.add('hide');
+  $('#spdlg').classList.remove('hide'); renderSpecs();
+  if (!focus) setTimeout(function(){ $('#spSearch').focus(); }, 50);
+}
+function closeSpecs(force){
+  if (!force && Object.keys(SP.edit).length && !confirm('Bỏ các thay đổi chưa lưu?')) return;
+  SP.edit = {}; $('#spdlg').classList.add('hide');
+}
+function renderSpecs(){
+  var Q = SM.query($('#spSearch').value), only = $('#spOnly').checked, list = SP.rows;
+  if (SP.focus) list = list.filter(function(o){ return o.sk===SP.focus.sk && (!SP.focus.comp || o.comp===SP.focus.comp); });
+  if (only) list = list.filter(function(o){ return (S.specs||{})[o.k] || SP.edit[o.k]; });
+  if (Q) list = list.filter(function(o){ return SM.score(Q, o.find) >= 70; });
+  var shown = list.slice(0, 500);
+  $('#spCount').textContent = list.length.toLocaleString('vi-VN') + ' chỉ tiêu' + (list.length>500 ? ' (hiện 500 — gõ tìm để thu hẹp)' : '');
+  if (SP.focus){ $('#spInfo').innerHTML = 'Đang xem chỉ tiêu của <b>'+esc((S.sIdx[SP.focus.sk]||{}).label||'')+'</b>. <a href="#" id="spAll">Xem tất cả chỉ tiêu</a>'; $('#spInfo').classList.remove('hide'); }
+  $('#spTable').innerHTML = '<tr><th>Điểm mẫu</th><th>Unit</th><th>Chỉ tiêu</th><th>Đơn vị</th><th>Mong muốn (theo phiếu)</th><th>Min</th><th>Max</th><th class="num">Số lần đo</th></tr>' +
+    shown.map(function(o){ var ps=KQPT.parseSpec(o.pdf||''), c=spCur(o.k), cu=!!(S.specs||{})[o.k], ed=!!SP.edit[o.k];
+      var v=function(x){ return x==null||x===''?'':(typeof x==='number'?String(x):x); };
+      return '<tr data-k="'+esc(o.k)+'" class="'+(cu?'cu ':'')+(ed?'ed':'')+'"><td><b>'+esc(o.label)+'</b>'+(o.point&&o.point!==o.label?'<div class="sub">'+esc(o.point)+'</div>':'')+'</td><td>'+esc(o.sunit)+'</td><td>'+esc(o.comp)+'</td><td>'+esc(o.unit)+'</td><td>'+esc(o.pdf||'—')+'</td>'+
+        '<td><input data-f="min" inputmode="decimal" value="'+esc(v(c.min))+'" placeholder="'+esc(ps&&ps.min!=null?String(ps.min):'')+'"></td><td><input data-f="max" inputmode="decimal" value="'+esc(v(c.max))+'" placeholder="'+esc(ps&&ps.max!=null?String(ps.max):'')+'"></td><td class="num">'+o.n+'</td></tr>'; }).join('');
+  spDirty();
+}
+function spDirty(){ var n=Object.keys(SP.edit).length, bad=$$('#spTable input.bad').length;
+  $('#spDirty').textContent = n ? n+' chỉ tiêu thay đổi, chưa lưu'+(bad?' · có ô không hợp lệ':'') : '';
+  $('#spSave').disabled = !n || !!bad; }
+$('#spTable').addEventListener('input', function(e){
+  var inp=e.target.closest('input'); if(!inp) return; var tr=inp.closest('tr'), k=tr.dataset.k;
+  var mi=tr.querySelector('[data-f=min]'), ma=tr.querySelector('[data-f=max]'), a=spNum(mi.value), b=spNum(ma.value);
+  var o=(S.specs||{})[k]||{min:null,max:null};
+  // chỉ tiêu chưa chỉnh: gõ 1 ô thì ô còn lại lấy sẵn giá trị theo phiếu (để không mất giới hạn kia)
+  if (!(S.specs||{})[k] && !SP.edit[k] && inp.value.trim()){ var ps=KQPT.parseSpec((SP.rows.filter(function(x){return x.k===k;})[0]||{}).pdf||''), other=inp===mi?ma:mi, pv=ps&&(inp===mi?ps.max:ps.min);
+    if (!other.value && pv!=null){ other.value=String(pv); if (inp===mi) b=pv; else a=pv; } }
+  mi.classList.toggle('bad', a!==a); ma.classList.toggle('bad', b!==b || (a!=null && b!=null && a===a && b===b && a>b));
+  if ((a===o.min || (a==null&&o.min==null)) && (b===o.max || (b==null&&o.max==null))) delete SP.edit[k];
+  else SP.edit[k] = {min:a, max:b, raw:[mi.value, ma.value]};
+  tr.classList.toggle('ed', !!SP.edit[k]); spDirty();
+});
+async function saveSpecs(edits, source){
+  var set={}, n=0; Object.keys(edits).forEach(function(k){ var e=edits[k]; if (e.min!==e.min || e.max!==e.max) return; var i=k.indexOf('|'), s=S.sIdx[k.slice(0,i)]||{};
+    set[k]={min:e.min, max:e.max, label:s.label||'', comp:k.slice(i+1)}; n++; });
+  if (!n) return false;
+  try {
+    var r = await fetch('/api/ketqua/spec', {method:'PUT', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({set:set, source:source||''})});
+    var j = {}; try { j = await r.json(); } catch(e){}
+    if (!r.ok){ toast(j.error || ('Lỗi ' + r.status)); return false; }
+    if (!j.set && !j.del){ toast('Không có thay đổi hợp lệ để lưu (kiểm tra Min ≤ Max)'); return false; }
+    S.specs = j.specs || S.specs; rebuild();
+    toast('Đã lưu giới hạn: ' + j.set + ' chỉ tiêu' + (j.del ? ' · ' + j.del + ' trả về theo phiếu' : '') + ' — đánh giá Đạt/Vượt đã cập nhật');
+    return true;
+  } catch(e){ toast('Không lưu được: ' + e.message); return false; }
+}
+$('#spSave').onclick = async function(){ this.disabled = true; if (await saveSpecs(SP.edit)){ SP.edit = {}; SP.rows = spRows(); renderSpecs(); } else spDirty(); };
+$('#spSearch').addEventListener('input', function(){ renderSpecs(); });
+$('#spOnly').addEventListener('change', renderSpecs);
+$('#spInfo').addEventListener('click', function(e){ if (e.target.id==='spAll'){ e.preventDefault(); SP.focus=null; $('#spInfo').classList.add('hide'); renderSpecs(); } });
+$('#spClose').onclick = $('#spClose2').onclick = function(){ closeSpecs(); };
+$('#btnSpec').onclick = function(){ openSpecs(); };
+$('#sCharts').addEventListener('click', function(e){ var b=e.target.closest('[data-spc]'); if (b && S.sel) openSpecs({sk:S.sel, comp:b.dataset.spc}); });
+document.addEventListener('keydown', function(e){ if (e.key==='Escape' && !$('#spdlg').classList.contains('hide')) closeSpecs(); });
+// Excel: tải danh sách (cột Mã giữ nguyên để ghép lại), điền Min/Max, nạp lại
+$('#spXlsx').onclick = function(){
+  var rows = (SP.rows||spRows()).map(function(o){ var c=spCur(o.k); return [o.point||'', o.label, o.sunit||'', o.comp, o.unit||'', o.pdf||'', c.min==null?'':c.min, c.max==null?'':c.max, o.n, o.k]; });
+  var blob = xlsxBlob('Gioi han min max', ['Điểm lấy mẫu','Tên mẫu','Unit','Chỉ tiêu','Đơn vị','Mong muốn (theo phiếu)','Min','Max','Số lần đo','Mã (không sửa)'], rows, [22,40,16,18,10,20,10,10,10,40]);
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Gioi han min max.xlsx'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  toast('Đã tải file Excel — điền cột Min/Max (để trống = theo phiếu) rồi bấm “📥 Nhập từ Excel”');
+};
+async function readXlsx(buf){
+  var dv=new DataView(buf), u8=new Uint8Array(buf), td=new TextDecoder(), e=buf.byteLength-22;
+  while (e>=0 && dv.getUint32(e,true)!==0x06054b50) e--; if (e<0) throw new Error('File không phải Excel .xlsx');
+  var n=dv.getUint16(e+10,true), p=dv.getUint32(e+16,true), F={};
+  for (var i=0;i<n;i++){ if (dv.getUint32(p,true)!==0x02014b50) break; var nl=dv.getUint16(p+28,true);
+    F[td.decode(u8.subarray(p+46,p+46+nl))]={m:dv.getUint16(p+10,true), cs:dv.getUint32(p+20,true), lho:dv.getUint32(p+42,true)}; p+=46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true); }
+  var txt=async function(nm){ var f=F[nm]; if(!f) return null; var st=f.lho+30+dv.getUint16(f.lho+26,true)+dv.getUint16(f.lho+28,true), d=u8.subarray(st,st+f.cs);
+    if (f.m!==0) d=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    return new DOMParser().parseFromString(td.decode(d),'application/xml'); };
+  var T=function(x,t){ return Array.prototype.slice.call(x.getElementsByTagNameNS('*',t)); };
+  var ss=[], sx=await txt('xl/sharedStrings.xml'); if (sx) T(sx,'si').forEach(function(si){ ss.push(T(si,'t').filter(function(t){ return !(t.parentNode&&t.parentNode.localName==='rPh'); }).map(function(t){ return t.textContent; }).join('')); });
+  var path='xl/worksheets/sheet1.xml', wb=await txt('xl/workbook.xml'), rl=await txt('xl/_rels/workbook.xml.rels');
+  if (wb && rl){ var sh=T(wb,'sheet')[0], rid=sh && (sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||sh.getAttribute('r:id'));
+    T(rl,'Relationship').forEach(function(r){ if (r.getAttribute('Id')===rid){ var t=r.getAttribute('Target'); path=t.charAt(0)==='/'?t.slice(1):'xl/'+t.replace(/^\.\//,''); } }); }
+  var x=await txt(path); if (!x) throw new Error('Không đọc được sheet');
+  var rows={};
+  T(x,'c').forEach(function(c){ var ref=c.getAttribute('r')||'', r=+ref.replace(/[A-Z]+/g,''), col=0; ref.replace(/\d+/g,'').split('').forEach(function(ch){ col=col*26+ch.charCodeAt(0)-64; }); col--;
+    var t=c.getAttribute('t'), v=T(c,'v')[0], val=null;
+    if (t==='s') val=v?ss[+v.textContent]:null; else if (t==='inlineStr') val=T(c,'t').map(function(e){return e.textContent;}).join(''); else if (v) val=(t==='str'||t==='e')?v.textContent:+v.textContent;
+    (rows[r]=rows[r]||[])[col]=val; });
+  return Object.keys(rows).map(Number).sort(function(a,b){return a-b;}).map(function(r){ return rows[r]; });
+}
+$('#spFile').addEventListener('change', async function(e){
+  var f=e.target.files[0]; e.target.value=''; if (!f) return;
+  try {
+    var data=await readXlsx(await f.arrayBuffer()), fd=function(v){ return KQPT.fold(String(v==null?'':v)).replace(/\s+/g,' ').trim(); };
+    var hi=-1, H={};
+    for (var i=0;i<Math.min(15,data.length);i++){ var r=(data[i]||[]).map(fd); if (r.indexOf('min')>=0 && r.indexOf('max')>=0){ hi=i; r.forEach(function(h,j){ if (h) H[h]=j; }); break; } }
+    if (hi<0) throw new Error('Không thấy dòng tiêu đề có cột “Min” và “Max”');
+    var col=function(re){ var k=Object.keys(H).filter(function(h){ return re.test(h); })[0]; return k==null?-1:H[k]; };
+    var cMa=col(/^ma\b/), cTen=col(/^ten mau/), cDiem=col(/^diem lay mau/), cCt=col(/^chi tieu/), cMin=H.min, cMax=H.max;
+    var rows=spRows(), byK={}, byName={}; rows.forEach(function(o){ byK[o.k]=o; var s=S.sIdx[o.sk]||{}; [o.label,o.point].concat(Object.keys(s.names||{}),Object.keys(s.points||{})).forEach(function(nm){ if(nm) byName[fd(nm)+'|'+fd(o.comp)]=byName[fd(nm)+'|'+fd(o.comp)]||o; }); });
+    var edits={}, miss=[], bad=[], same=0;
+    data.slice(hi+1).forEach(function(r, j){ r=r||[];
+      var o = (cMa>=0 && byK[r[cMa]]) || (cCt>=0 && ((cTen>=0 && byName[fd(r[cTen])+'|'+fd(r[cCt])]) || (cDiem>=0 && byName[fd(r[cDiem])+'|'+fd(r[cCt])])));
+      var a=spNum(r[cMin]), b=spNum(r[cMax]);
+      if (!o){ if (r[cMin]!=null && r[cMin]!=='' || r[cMax]!=null && r[cMax]!=='') miss.push('dòng '+(hi+j+2)+': '+[r[cTen]||r[cDiem], r[cCt]].filter(Boolean).join(' · ')); return; }
+      if (a!==a || b!==b || (a!=null && b!=null && a>b)){ bad.push('dòng '+(hi+j+2)+': '+o.label+' · '+o.comp); return; }
+      var c=(S.specs||{})[o.k]||{min:null,max:null};
+      if (!(S.specs||{})[o.k] && (a==null) !== (b==null)){ var ps=KQPT.parseSpec(o.pdf||''); if (ps){ if (a==null) a=ps.min; else b=ps.max; } if (a!=null && b!=null && a>b){ bad.push('dòng '+(hi+j+2)+': '+o.label+' · '+o.comp); return; } }
+      if (a===c.min && b===c.max){ same++; return; }
+      edits[o.k]={min:a, max:b};
+    });
+    var nSet=Object.keys(edits).filter(function(k){ return edits[k].min!=null||edits[k].max!=null; }).length, nDel=Object.keys(edits).length-nSet;
+    var msg='File “'+f.name+'”: '+nSet+' chỉ tiêu đặt giới hạn mới'+(nDel?', '+nDel+' trả về theo phiếu':'')+', '+same+' không đổi'+(bad.length?'\n⚠ '+bad.length+' dòng sai (Min/Max không phải số hoặc Min > Max) — bỏ qua, vd '+bad[0]:'')+(miss.length?'\n⚠ '+miss.length+' dòng không khớp chỉ tiêu nào — bỏ qua, vd '+miss[0]:'');
+    if (!nSet && !nDel){ alert(msg+'\n\nKhông có gì thay đổi.'); return; }
+    if (!confirm(msg+'\n\nLưu lên web?')) return;
+    if (await saveSpecs(edits, 'excel')){ SP.edit={}; SP.rows=spRows(); $('#spOnly').checked=true; SP.focus=null; $('#spInfo').classList.add('hide'); renderSpecs(); }
+  } catch(err){ alert('Không đọc được file Excel: '+err.message); }
+});
 function openManage(pre, info){
   if (!isRoot()) return;
   M.sel = {}; (pre||[]).forEach(function(id){ M.sel[id]=1; });
