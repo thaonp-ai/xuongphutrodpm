@@ -306,7 +306,7 @@ async function api(req, env, url) {
       const a = await getAccount(env);
       if (us[username] || (a && a.user === username)) return json({ error: "Tên đăng nhập đã tồn tại" }, 400);
       if (String(b.password || "").length < 8) return json({ error: "Mật khẩu cần ít nhất 8 ký tự" }, 400);
-      if (Object.keys(us).length >= 50) return json({ error: "Tối đa 50 tài khoản" }, 400);
+      if (Object.keys(us).length >= 500) return json({ error: "Tối đa 500 tài khoản" }, 400);
       const role = ROLES[b.role] ? b.role : "view";
       us[username] = { name: name || username, role, ...(await hashPw(b.password)), createdAt: new Date().toISOString(), createdBy: me.user };
       await env.NHANSU.put("users", JSON.stringify(us));
@@ -333,7 +333,7 @@ async function api(req, env, url) {
         }
         if (!us[un]) {
           if (!pw) { res.push({ ...out, error: "Tài khoản mới cần mật khẩu" }); continue; }
-          if (Object.keys(us).length >= 50) { res.push({ ...out, error: "Tối đa 50 tài khoản" }); continue; }
+          if (Object.keys(us).length >= 500) { res.push({ ...out, error: "Tối đa 500 tài khoản" }); continue; }
           us[un] = { name: nm || un, role: ROLES[r.role] ? r.role : "view", ...(await hashPw(pw)), disabled: r.disabled === true,
             createdAt: new Date().toISOString(), createdBy: me.user };
           res.push({ ...out, act: "create" });

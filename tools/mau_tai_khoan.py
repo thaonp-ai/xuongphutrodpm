@@ -41,7 +41,7 @@ for i, (h, w, f) in enumerate(zip(heads, widths, fills), 1):
     ws.column_dimensions[c.column_letter].width = w
 ws.row_dimensions[4].height = 24
 
-N = 50
+N = 200
 alt = PatternFill("solid", fgColor="F3F9F9")
 for r in range(5, 5 + N):
     for col in range(1, 8):
