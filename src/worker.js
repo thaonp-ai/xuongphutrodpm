@@ -586,7 +586,7 @@ async function api(req, env, url) {
       const name = ((r.metadata && r.metadata.file) || id + ".pdf").replace(/["\\\r\n]/g, "");
       return new Response(r.value, { headers: {
         "content-type": "application/pdf",
-        "content-disposition": "inline; filename=\"" + name.replace(/[^\x20-\x7e]/g, "_") + "\"; filename*=UTF-8''" + encodeURIComponent(name),
+        "content-disposition": (url.searchParams.get("dl") ? "attachment" : "inline") + "; filename=\"" + name.replace(/[^\x20-\x7e]/g, "_") + "\"; filename*=UTF-8''" + encodeURIComponent(name),
         "cache-control": "private, max-age=3600",
       } });
     }

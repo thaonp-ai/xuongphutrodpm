@@ -267,7 +267,7 @@ body:not(.is-root) .root{display:none!important}
       <div class="toolbar">
         <input type="search" id="dSearch" placeholder="Lọc theo điểm mẫu, chỉ tiêu, tên phiếu…" style="flex:1;min-width:240px">
         <label class="sub"><input type="checkbox" id="dOut"> Chỉ vượt giới hạn</label>
-        <button class="btn" id="dCsv">📋 Sao chép bảng (dán vào Excel)</button>
+        <button class="btn" id="dCsv" title="Tải về file Excel (.xlsx) gồm mọi dòng đang lọc">⬇ Xuất file Excel</button>
       </div>
       <div class="meta" id="dMeta"></div>
       <div class="scroll" style="max-height:calc(100vh - 260px)"><table id="dTable"></table></div>
@@ -898,15 +898,58 @@ $('#dTable').addEventListener('mouseover', function(e){
   $('#dTable').querySelectorAll('tr.hlDel').forEach(function(tr){ tr.classList.remove('hlDel'); });
   if (rid) $('#dTable').querySelectorAll('button.trash[data-rid="'+rid+'"]').forEach(function(x){ x.closest('tr').classList.add('hlDel'); });
 });
-function exportCsv(){
-  var q=function(v){ return String(v==null?'':v).replace(/[\t\r\n]+/g,' '); };
-  var lines=[['Ngày','Giờ','Kíp','Tần suất','Điểm lấy mẫu','Tên mẫu','Chỉ tiêu','Kết quả','Giá trị số','Đơn vị','Giá trị mong muốn','Đánh giá','Phiếu'].join('\t')];
-  dataRows.forEach(function(r){ var s=S.sIdx[r.sk]; lines.push([fmtDate(r.date),r.time,r.kip,r.type,s.point,s.label,r.comp,r.raw,r.v==null?'':String(r.v).replace('.',','),r.unit,r.specRaw,r.status==='out'?'Vượt':r.status==='ok'?'Đạt':'',r.file].map(q).join('\t')); });
-  var btn=$('#dCsv');
-  navigator.clipboard.writeText(lines.join('\n')).then(function(){ btn.textContent='✓ Đã sao chép '+dataRows.length+' dòng — dán vào Excel'; setTimeout(function(){btn.textContent='📋 Sao chép bảng (dán vào Excel)';},4000); },
-    function(){ btn.textContent='Không sao chép được'; });
+/* Xuất file Excel .xlsx (người dùng yêu cầu 05/12/2026, thay cho “Sao chép bảng”): mọi dòng đang lọc (dataRows),
+   tự tạo file .xlsx trong trình duyệt (zip không nén + XML), ngày là ngày Excel thật, kết quả số là số, dòng tiêu đề cố định + bộ lọc. */
+function xlsxBlob(sheetName, head, rows, widths){
+  var X=function(v){ return String(v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,''); };
+  var col=function(i){ var s=''; i++; while(i){ var m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=(i-m-1)/26; } return s; };
+  var cell=function(v,r,c,st){ var ref=col(c)+r;
+    if (v==null||v==='') return '';
+    if (v instanceof Date){ var n=(Date.UTC(v.getFullYear(),v.getMonth(),v.getDate())-Date.UTC(1899,11,30))/864e5; return '<c r="'+ref+'" s="2"><v>'+n+'</v></c>'; }
+    if (typeof v==='number' && isFinite(v)) return '<c r="'+ref+'"'+(st?' s="'+st+'"':'')+'><v>'+v+'</v></c>';
+    return '<c r="'+ref+'" t="inlineStr"'+(st?' s="'+st+'"':'')+'><is><t xml:space="preserve">'+X(v)+'</t></is></c>'; };
+  var all=[head].concat(rows), last=col(head.length-1)+all.length;
+  var sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+
+    widths.map(function(w,i){ return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }).join('')+'</cols><sheetData>'+
+    all.map(function(r,i){ return '<row r="'+(i+1)+'">'+r.map(function(v,j){ return cell(v,i+1,j,i===0?1:0); }).join('')+'</row>'; }).join('')+
+    '</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>';
+  var files={
+    '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+    '_rels/.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+X(sheetName)+'" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\''+X(sheetName)+'\'!$A$1:$'+col(head.length-1)+'$'+all.length+'</definedName></definedNames></workbook>',
+    'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+    'xl/styles.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F6F70"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+    'xl/worksheets/sheet1.xml':sheet
+  };
+  // zip “stored” (không nén) + CRC32
+  var crcT=xlsxBlob.t||(xlsxBlob.t=(function(){ var t=new Uint32Array(256); for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })());
+  var crc=function(u){ var c=0xFFFFFFFF; for(var i=0;i<u.length;i++) c=crcT[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+  var enc=new TextEncoder(), parts=[], central=[], off=0;
+  Object.keys(files).forEach(function(nm){
+    var nb=enc.encode(nm), db=enc.encode(files[nm]), c=crc(db);
+    var h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true);
+    h.setUint32(14,c,true); h.setUint32(18,db.length,true); h.setUint32(22,db.length,true); h.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(h.buffer), nb, db);
+    var ch=new DataView(new ArrayBuffer(46)); ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true);
+    ch.setUint32(16,c,true); ch.setUint32(20,db.length,true); ch.setUint32(24,db.length,true); ch.setUint16(28,nb.length,true); ch.setUint32(42,off,true);
+    central.push(new Uint8Array(ch.buffer), nb);
+    off+=30+nb.length+db.length;
+  });
+  var csize=central.reduce(function(s,u){ return s+u.length; },0);
+  var e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,Object.keys(files).length,true); e.setUint16(10,Object.keys(files).length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
+  return new Blob(parts.concat(central,[new Uint8Array(e.buffer)]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-
+function exportCsv(){
+  if (!dataRows.length){ toast('Không có dòng nào để xuất'); return; }
+  var head=['Ngày','Giờ','Kíp','Tần suất','Điểm lấy mẫu','Tên mẫu','Unit','Chỉ tiêu','Kết quả','Giá trị số','Đơn vị','Giá trị mong muốn','Đánh giá','Phiếu'];
+  var rows=dataRows.map(function(r){ var s=S.sIdx[r.sk], p=r.date.split('-');
+    return [new Date(+p[0],+p[1]-1,+p[2]), r.time||'', r.kip==null?'':String(r.kip), r.type||'', s.point||'', s.label||'', s.unit||'', r.comp||'', r.raw==null?'':String(r.raw), r.v==null?'':+r.v, r.unit||'', r.specRaw||'', r.status==='out'?'Vượt':r.status==='ok'?'Đạt':'', r.file||'']; });
+  var blob=xlsxBlob('Ket qua phan tich', head, rows, [11,7,5,10,22,40,16,14,10,10,9,16,9,34]);
+  var d=new Date(), ymd=d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2);
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Ket qua phan tich '+ymd+'.xlsx';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  toast('Đã xuất '+dataRows.length.toLocaleString('vi-VN')+' dòng ra file Excel');
+}
 
 /* ---------------- trạng thái ---------------- */
 function setStatus(kind, txt){ $('#statusDot').className='dot'+(kind?' '+kind:''); $('#statusTxt').textContent=txt; }
@@ -950,14 +993,15 @@ $$('nav [data-tab]').forEach(function(b){ b.onclick=function(){ $$('nav [data-ta
 function pdfUrl(file){
   if (!file) return '';
   var wid = KQPT.docId(file);
-  if (S.pdfs && S.pdfs[wid]) return '/api/ketqua/pdf?id=' + encodeURIComponent(wid); // bản lưu trên web: ai đăng nhập web cũng mở được
+  // bản lưu trên web: mở bằng trang xem pdfview.html (vẽ bằng pdf.js → luôn xem ngay, không bị trình duyệt tải về); ai đăng nhập web cũng mở được
+  if (S.pdfs && S.pdfs[wid]) return 'pdfview.html?id=' + encodeURIComponent(wid) + '&name=' + encodeURIComponent(file);
   if (!S.pdfBase) return '';
   var rp = S.paths[KQPT.docId(file)]; if (!rp) return '';
   return S.pdfBase + '/' + rp.split('/').map(encodeURIComponent).join('/') + '?web=1';
 }
 function fileCell(file){
   var u = pdfUrl(file);
-  var onWeb = u && u.indexOf('/api/ketqua/pdf') === 0;
+  var onWeb = u && u.indexOf('pdfview.html') === 0;
   return u ? '<td class="sub"><a class="pdfa" href="'+esc(u)+'" target="_blank" rel="noopener" title="'+(onWeb?'Mở bản PDF lưu trên web':'Mở phiếu PDF trên OneDrive (cần đăng nhập tài khoản PVFCCo)')+'">'+(onWeb?'📄 ':'☁️ ')+esc(file)+'</a></td>'
            : '<td class="sub"><span class="pdfa off" data-file="'+esc(file)+'" title="Bấm để biết cách mở file">'+esc(file)+'</span></td>';
 }
