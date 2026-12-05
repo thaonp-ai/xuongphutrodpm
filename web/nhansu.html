@@ -183,6 +183,24 @@ th.num{text-align:right}
 .adm{} body:not(.is-admin) .adm{display:none!important}
 @media (max-width:980px){.kpis,.minikpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid2.eq,.listwrap{grid-template-columns:1fr}.filters{grid-template-columns:repeat(2,1fr)}.detail{position:static}.form{grid-template-columns:1fr 1fr}.cbgrid{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.kpis,.minikpis{grid-template-columns:1fr 1fr}.tools{margin-left:0}.person .m{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){
+  html,body{overflow-x:hidden}
+  header.top{position:static}
+  header.top .in{padding:8px 10px;gap:8px}
+  .logo{display:none}
+  .brand h1{font-size:15px}.brand .sub{font-size:10.5px}
+  .tools{gap:6px;margin-left:auto}
+  .tools .btn,.tools .pill{padding:4px 9px;font-size:12px}
+  #btnJson,#btnRestore{display:none}
+  .wrap{padding:0 8px 40px}
+  .kpis{gap:8px!important;margin:10px 0!important}
+  .kpi{padding:10px 12px;min-width:0}.kpi .val{font-size:22px}.kpi .lab{font-size:10px}.kpi .hint{font-size:11px}
+  .kpi .ic{width:28px;height:28px;border-radius:8px}.kpi .ic svg{width:14px;height:14px}
+  .tabs{margin-bottom:10px}.tabs .tab{font-size:12.5px;padding:7px 10px;white-space:nowrap}
+  .card{padding:12px;margin-bottom:10px}
+  .grid2{gap:10px;margin-bottom:10px}
+  .card .d,.card h3+p,.card .desc{font-size:12px}
+}
 </style>
 </head>
 <body>

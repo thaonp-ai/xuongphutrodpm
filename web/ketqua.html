@@ -193,6 +193,86 @@ body:not(.is-root) .root{display:none!important}
 #mdlg td.c,#mdlg th.c{width:30px;text-align:center}
 #mdlg .path{font-size:11.5px;color:var(--text-2)}
 @keyframes kbump{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 45%,transparent);transform:scale(1)}30%{transform:scale(1.03)}100%{box-shadow:0 0 0 12px transparent;transform:scale(1)}}
+/* ---- điện thoại (người dùng yêu cầu 05/12/2026): ít chữ, bộ lọc thu gọn, bảng thành thẻ ---- */
+.ftog{display:none}
+@media (max-width:640px){
+  html,body{overflow-x:hidden}
+  header{position:static}
+  .hwrap{padding:7px 10px;gap:6px}
+  .hwrap>div:first-child{flex:1 1 100%;min-width:0}
+  h1{font-size:16px}.hico{width:24px;height:24px;font-size:13px;margin-right:6px;vertical-align:-5px;border-radius:7px}
+  #srcInfo{font-size:11px}
+  .hwrap .grow{display:none}
+  .pill{padding:3px 8px;font-size:11px;max-width:100%}
+  .pill{display:none}.pill:has(.dot.busy){display:inline-flex}
+  .hwrap .btn{padding:5px 9px;font-size:13px}
+  .bl{display:none}
+  nav{padding:0 8px;gap:3px}
+  nav button[data-tab]{flex:1;justify-content:center;padding:8px 4px;font-size:13px}
+  .ftog{display:flex;width:100%;align-items:center;gap:5px;margin:6px 0 6px;padding:7px 10px;border:1px solid #CFE3E3;border-radius:9px;background:#F3F9F9;color:#1F4F50;font-size:13px;cursor:pointer}
+  .ftog b{font-weight:650}.ftog .car{margin-left:auto;transition:transform .2s}
+  nav.fopen .ftog .car{transform:rotate(180deg)}
+  .filters{display:none;width:100%;margin:0;padding:0 0 8px;gap:6px}
+  nav.fopen .filters{display:flex}
+  .seg{width:100%;overflow-x:auto;scrollbar-width:none}.seg button{flex:none;white-space:nowrap;padding:6px 10px}
+  #fMonth,#fUnit,#fType,#fKip{flex:1 1 45%;min-width:0}
+  .cust{flex:1 1 100%}.cust input{flex:1;width:auto;min-width:0}
+  main{padding:10px 8px 30px}
+  .grid{gap:8px}
+  .card{padding:10px 11px}
+  .kpis{grid-template-columns:1fr 1fr;margin-bottom:10px}
+  .kpis .kpi{padding:9px 36px 9px 12px}
+  .kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}
+  .kpi .val{font-size:21px}.kpi .meta{font-size:11px;line-height:1.3}
+  .kpis .kpi .lbl{font-size:10px}
+  .kpis .kpi .ic{width:26px;height:26px;right:8px;top:8px;font-size:13px;border-radius:8px}
+  .samples,.charts{grid-template-columns:1fr}
+  #tab-overview .toolbar .sub{display:none}
+  .slist{max-height:32vh}
+  .chartcard .top{flex-wrap:wrap}.chartcard .last b{font-size:16px}
+  #outTable{font-size:12.5px}
+  .foot{display:none}
+  #srcInfo{display:none}
+  h1{white-space:nowrap}
+  #outTable tr:first-child{display:none}
+  #outTable tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;padding:7px 0;border-bottom:1px solid var(--border)}
+  #outTable td{border:0;padding:0}
+  #outTable td:nth-child(2){order:1;flex:1 1 100%;font-weight:600;color:#1F4F50}
+  #outTable td:nth-child(3){order:2}
+  #outTable td:nth-child(4){order:3;text-align:left}
+  #outTable td:nth-child(5){order:4;margin-left:auto;color:var(--text-2);font-size:11.5px}
+  #outTable td:nth-child(5):not(:empty)::before{content:"Mong muốn: "}
+  #outTable td:nth-child(1){order:5;flex:1 1 100%;color:var(--text-2);font-size:11.5px}
+  .chartcard .top{align-items:flex-start}
+  .chartcard .top>div:first-child{flex:1 1 100%}
+  .chartcard .last{margin-left:0;text-align:left;flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+  .chartcard .lastlbl{display:none}
+  .chartcard .last .meta{flex:1 1 100%;font-size:11.5px}
+  #tab-data .toolbar input[type=search]{min-width:0;flex:1 1 100%}
+  #tab-data .scroll{max-height:none;overflow:visible}
+  #dTable tr:first-child{display:none}
+  #dTable tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;padding:8px 2px;border-bottom:1px solid var(--border)}
+  #dTable td{border:0;padding:0;font-size:12.5px}
+  #dTable td:nth-child(4){display:none}
+  #dTable td:nth-child(5){order:1;flex:1 1 100%;font-weight:600;color:#1F4F50;font-size:13px}
+  #dTable td:nth-child(6){order:2}
+  #dTable td:nth-child(7){order:3;font-weight:700;font-size:14px}
+  #dTable td:nth-child(8){order:4;color:var(--text-2)}
+  #dTable td:nth-child(10){order:5;margin-left:auto}
+  #dTable td:nth-child(9){order:6;flex:1 1 100%;color:var(--text-2);font-size:11.5px}
+  #dTable td:nth-child(9):not(:empty)::before{content:"Mong muốn: "}
+  #dTable td:nth-child(1){order:7;color:var(--text-2);font-size:11.5px}
+  #dTable td:nth-child(2){order:8;color:var(--text-2);font-size:11.5px}
+  #dTable td:nth-child(3){order:9;color:var(--text-2);font-size:11.5px}
+  #dTable td:nth-child(3):not(:empty)::before{content:"Kíp "}
+  #dTable td:nth-child(11){order:10;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;text-align:right}
+  #dTable td:nth-child(12){order:11}
+  .odlg{padding:0}.odlg .box{max-height:100vh;height:100%;border-radius:0}
+  .odlg .hd{padding:10px 12px 8px}.odlg .hd h2{font-size:15px}.odlg .bd{padding:6px 10px 10px}.odlg .ft{padding:8px 10px;flex-wrap:wrap}
+  .odlg .hd .meta{font-size:11.5px}
+  .zoom{padding:8px}
+  .tip{max-width:260px}
+}
 </style>
 </head>
 <body>
@@ -204,19 +284,20 @@ body:not(.is-root) .root{display:none!important}
     </div>
     <div class="grow"></div>
     <span class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusTxt">Đang kết nối…</span></span>
-    <button class="btn root" id="btnSpec" title="Chỉnh giới hạn min/max của từng chỉ tiêu (chỉ quản trị viên), nhập/xuất bằng Excel">📏 Giới hạn min/max</button>
-    <button class="btn adm" id="btnHist" title="Xem lịch sử các lần nạp phiếu">📜 Lịch sử nạp</button>
-    <label class="btn adm" id="btnUploadDir" title="Chọn cả thư mục (vd “Kết quả phân tích” hoặc “THANG 11”) – trang tự bỏ qua phiếu đã nạp">📁 Nạp cả thư mục
+    <button class="btn root" id="btnSpec" title="Chỉnh giới hạn min/max của từng chỉ tiêu (chỉ quản trị viên), nhập/xuất bằng Excel">📏<span class="bl"> Giới hạn min/max</span></button>
+    <button class="btn adm" id="btnHist" title="Xem lịch sử các lần nạp phiếu">📜<span class="bl"> Lịch sử nạp</span></button>
+    <label class="btn adm" id="btnUploadDir" title="Chọn cả thư mục (vd “Kết quả phân tích” hoặc “THANG 11”) – trang tự bỏ qua phiếu đã nạp">📁<span class="bl"> Nạp cả thư mục</span>
       <input type="file" id="dirInput" webkitdirectory multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     </label>
-    <label class="btn primary adm" id="btnUpload" title="Chọn một hoặc nhiều file PDF phiếu kết quả (giữ Ctrl để chọn nhiều file)">⬆ Nạp phiếu (chọn file)
+    <label class="btn primary adm" id="btnUpload" title="Chọn một hoặc nhiều file PDF phiếu kết quả (giữ Ctrl để chọn nhiều file)">⬆ Nạp phiếu<span class="bl"> (chọn file)</span>
       <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     </label>
   </div>
   <nav>
     <button data-tab="overview" class="on">📊 Tổng quan</button>
-    <button data-tab="sample">📈 Biểu đồ theo điểm mẫu</button>
+    <button data-tab="sample">📈 Biểu đồ<span class="bl"> theo điểm mẫu</span></button>
     <button data-tab="data">📋 Dữ liệu</button>
+    <button type="button" class="ftog" id="fTog" aria-expanded="false">⚙ Lọc: <b id="fSum">30 ngày</b> <span class="car">▾</span></button>
     <div class="filters">
       <div class="seg" id="range">
         <button data-d="today">Hôm nay</button><button data-d="yday">Hôm qua</button><button data-d="7">7 ngày</button><button data-d="30" class="on">30 ngày</button><button data-d="90">90 ngày</button><button data-d="ytd">Năm nay</button><button data-d="all">Tất cả</button>
@@ -639,6 +720,16 @@ function syncRangeUI(){
   var c=/^c:([\d-]*):([\d-]*)$/.exec(r);
   $('#fFrom').value = c ? c[1] : ''; $('#fTo').value = c ? c[2] : '';
   $('.cust').classList.toggle('on', !!c);
+  fSummary();
+}
+$('#fTog').onclick=function(){ var n=this.parentNode; n.classList.toggle('fopen'); this.setAttribute('aria-expanded', n.classList.contains('fopen')); };
+['#fUnit','#fType','#fKip'].forEach(function(q){ $(q).addEventListener('change', fSummary); });
+function fSummary(){
+  var r=S.range||'30', L={today:'Hôm nay',yday:'Hôm qua','7':'7 ngày','30':'30 ngày','90':'90 ngày',ytd:'Năm nay',all:'Tất cả'}, t=L[r];
+  var m=/^m:(\d{4})-(\d{2})$/.exec(r); if (m) t='Tháng '+(+m[2])+'/'+m[1];
+  var c=/^c:([\d-]*):([\d-]*)$/.exec(r); if (c) t=(c[1]?fmtDate(c[1]):'…')+' – '+(c[2]?fmtDate(c[2]):'…');
+  var ex=[$('#fUnit').value, $('#fType').selectedIndex?$('#fType').options[$('#fType').selectedIndex].text:'', $('#fKip').value?'Kíp '+$('#fKip').value:''].filter(Boolean);
+  $('#fSum').textContent=(t||r)+(ex.length?' · '+ex.join(' · '):'');
 }
 function setRange(v){ S.range=v; try{ localStorage.setItem('kqpt-range', v); }catch(_){} syncRangeUI(); render(); }
 
@@ -1085,7 +1176,7 @@ try { S.unit = localStorage.getItem('kqpt-unit')||''; } catch(e){}
 $('#fKip').onchange=function(){ S.kip=this.value; render(); };
 $('#sampleCards').onclick=function(e){ var c=e.target.closest('[data-sk]'); if(!c) return; var ch=e.target.closest('.chip.out'); if(ch){ showOut(c.dataset.sk, ch.dataset.comp); return; } if(e.target.closest('.badge')){ showOut(c.dataset.sk, null); return; } goSample(c.dataset.sk); };
 $('#outTable').onclick=function(e){ var c=e.target.closest('[data-sk]'); if(c) goSample(c.dataset.sk); };
-$('#sList').onclick=function(e){ var c=e.target.closest('[data-sk]'); if(c){ S.sel=c.dataset.sk; renderSample(); } };
+$('#sList').onclick=function(e){ var c=e.target.closest('[data-sk]'); if(c){ S.sel=c.dataset.sk; renderSample(); if (innerWidth<=640) setTimeout(function(){ $('#sTitle').scrollIntoView({behavior:'smooth', block:'start'}); },30); } };
 $('#sSearch').oninput=function(){ clearTimeout(this._t); this._t=setTimeout(renderSample,150); };
 $('#sSearch').addEventListener('keydown', function(e){ if (e.key==='Enter'){ clearTimeout(this._t); renderSample(); } });
 $('#dSearch').oninput=function(){ clearTimeout(this._t); this._t=setTimeout(renderData,200); };

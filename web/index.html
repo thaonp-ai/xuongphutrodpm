@@ -281,6 +281,26 @@ html:not(.is-admin) .xa-adm{display:none!important}
   .stop .body{grid-template-columns:1fr}
   .hdr{grid-template-columns:60px 1fr 80px}.hdr img.l{height:44px}.hdr img.r{height:30px}
 }
+/* ---------- điện thoại (người dùng yêu cầu 05/12/2026): thanh trên gọn, nhường chỗ cho dữ liệu ---------- */
+@media screen and (max-width:640px){
+  .toolbar .in{padding:6px 10px 7px;gap:6px}
+  .toolbar .brand{display:contents}
+  .toolbar .brand .dot{order:1;width:8px;height:8px}
+  #brandTxt{order:2;margin-right:auto;font-size:13px}
+  #authBox{order:3}
+  .toolbar .btn{padding:5px 10px;font-size:12.5px}
+  .tabsw{order:4;width:100%;margin:0}
+  html.hosted .tabsw{display:grid;grid-template-columns:1fr 1fr 1fr}
+  .tabsw a{white-space:normal;text-align:center;font-size:12px;line-height:1.25;padding:5px 3px;display:flex;align-items:center;justify-content:center}
+  #selWeek{order:5;flex:1;min-width:0}
+  #btnPrint{order:6}
+  .toolbar .status{display:none}
+  .wrap{padding:10px 6px 40px}
+  .sheet{padding:12px 10px}
+  .hdr{grid-template-columns:48px 1fr 64px;gap:6px}.hdr img.l{height:34px}.hdr img.r{height:22px}
+  .hdr .t h1{font-size:15px;line-height:1.25}
+  .sec-h{flex-wrap:wrap;gap:6px}.sec-h h2{font-size:13px}.sec-h .aside{margin-left:0}
+}
 </style>
 </head>
 <body>

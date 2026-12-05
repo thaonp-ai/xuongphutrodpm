@@ -78,6 +78,13 @@ Người dùng sửa Excel/CSV trong thư mục OneDrive rồi nhắn; Claude t�
 - Nhập tài khoản từ Excel (người dùng yêu cầu 25/11/2026): file mẫu `web/data/mau-tai-khoan.xlsx` (tạo bằng `python3 -I tools/mau_tai_khoan.py`; sheet "Tai khoan", tiêu đề dòng 4: STT | Tên đăng nhập | Họ tên / ghi chú | Mật khẩu | Quyền | Trạng thái (Đang dùng/Khóa) | Xóa tài khoản (x); sheet "Huong dan"). Trên web: Quản lý tài khoản → ⬇ Tải file Excel mẫu / 📥 Nhập từ Excel → trình duyệt đọc bằng `parseXlsx()`, tìm dòng có “Tên đăng nhập”, gửi `POST /api/users/import` mỗi lần 3 dòng (PBKDF2 tốn CPU). Mật khẩu trống = giữ cũ (mới thì bắt buộc); tài khoản không có trong file giữ nguyên; ghi lịch sử `user.import`.
 - Trang con nhận `postMessage({type:"xpt-auth", user, role, name})`: nhansu.html chỉ bật chế độ sửa khi role = admin; ketqua.html hiện nút nạp khi role admin hoặc kq.
 
+## Giao diện điện thoại (người dùng yêu cầu 05/12/2026: ít chữ, nhiều chỗ cho dữ liệu)
+- Mỗi trang có khối `@media (max-width:640px)` ở CUỐI <style> (index.html, ketqua.html, nhansu.html); máy tính không đổi.
+- index.html: thanh trên 2 dòng (tên + nút tài khoản / 3 tab chia đều), ẩn dòng trạng thái; bảng tin thu nhỏ lề và tiêu đề.
+- ketqua.html: header không dính (static), nút quản trị chỉ còn biểu tượng (chữ trong `<span class="bl">`, ẩn trên điện thoại), ẩn ô trạng thái (trừ khi đang nạp) và #srcInfo; bộ lọc gom vào nút `#fTog` “⚙ Lọc: …” (`fSummary()` ghi tóm tắt, bấm mở `nav.fopen`); ô số liệu 2 cột; bảng Dữ liệu và “Kết quả vượt” hiển thị dạng thẻ bằng CSS `td:nth-child(n)` + `order` (thêm/bớt cột trong bảng thì sửa CSS này); chọn điểm mẫu → tự cuộn tới biểu đồ; hộp thoại toàn màn hình.
+- nhansu.html: header không dính, ẩn logo + nút Xuất JSON/Khôi phục, ô số liệu gọn.
+- Kiểm tra: playwright viewport 390×844, is_mobile.
+
 ## Bắt buộc đăng nhập & thống kê truy cập (người dùng yêu cầu 05/12/2026)
 - `wrangler.jsonc` `assets.run_worker_first: true` → MỌI yêu cầu qua worker. File công khai: `PUBLIC_FILES` (login.html, dpm-login.jpg, og.png, favicon.ico, robots.txt). Có phiên → `env.ASSETS.fetch` (+ `cache-control: private, no-cache`, `vary: Cookie`); chưa có: trang HTML (accept text/html, đuôi .html, / hoặc không có đuôi) → nội dung `login.html` ngay tại URL đó (200, no-store) để đăng nhập xong `location.reload()` vào đúng trang + #tab; file khác → 401. `/api/nhansu`, `/api/ketqua` GET cũng cần phiên. login.html có thẻ og:* (Zalo/Teams xem trước link vẫn đúng); trong iframe hết phiên thì login.html tải lại trang chính.
 - `sessionInfo(req, env, true)` dùng bộ đệm 30 giây trong isolate (`SCACHE`) cho file tĩnh/GET (khóa tài khoản có hiệu lực ≤30 giây với file tĩnh; API ghi luôn kiểm tra KV).
