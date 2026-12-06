@@ -352,7 +352,7 @@ html:not(.is-admin) .xa-adm{display:none!important}
 <div class="xa-body"><table class="xa-tbl"><thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Hoạt động</th><th style="text-align:right">Số lượng</th><th>Chi tiết</th></tr></thead><tbody id="lgBody"></tbody></table></div>
 <div class="xa-act"><button type="button" data-xclose>Đóng</button></div></div></div>
 <div class="xa-ov" id="ovStats"><div class="xa-dlg wide"><h3>📈 Thống kê truy cập</h3><p>Mỗi tài khoản: số ngày vào, số lần vào web, tổng thời gian online và số lượt mở từng tab trong tháng. Thời gian online chỉ tính khi trang đang mở trên màn hình và có thao tác (ngừng đếm sau 10 phút không thao tác); số liệu gửi lên khi người dùng đóng web (hoặc mỗi 1 giờ nếu mở lâu). Bấm vào một dòng để xem từng ngày: giờ vào web và thời gian online mỗi lần.</p>
-<div class="xa-bar"><select id="stMonth"></select><span id="stSum" style="font-size:12.5px;color:#6b7280"></span><span style="flex:1"></span><button class="xa-sm" id="stReload">⟳ Tải lại</button></div>
+<div class="xa-bar"><select id="stMonth"></select><span id="stSum" style="font-size:12.5px;color:#6b7280"></span><span style="flex:1"></span><button class="xa-sm" id="stXlsx" title="Tải file Excel gồm bảng tổng hợp theo ngày, theo tài khoản, chi tiết từng lần vào và biểu đồ">⬇ Xuất Excel (có biểu đồ)</button><button class="xa-sm" id="stReload">⟳ Tải lại</button></div>
 <div class="xa-body"><table class="xa-tbl" id="stTbl"></table></div>
 <div class="xa-act"><button type="button" data-xclose>Đóng</button></div></div></div>
 <div class="xa-toast" id="xaToast"></div>
@@ -977,6 +977,149 @@ function trackTab(t){if(!HOSTED)return;try{if(!AUTH_USER)return;}catch(e){return
   if(seen[t]&&Date.now()-seen[t]<30*60*1000)return;seen[t]=Date.now();try{sessionStorage.setItem("xpt_trk",JSON.stringify(seen))}catch(e){}
   const v=visitGet();v.tabs[t]=(v.tabs[t]||0)+1;v.labels[t]=label;v.dirty=true;visitSet(v);}
 let STATS=null;
+/* ---- Xuất Excel thống kê truy cập kèm biểu đồ (người dùng yêu cầu 06/12/2026) ----
+   xbook(sheets) → Blob .xlsx (zip không nén, không cần thư viện). sheet = {name, rows:[[ô]], widths, merges:["A1:F1"], freeze:"A5", charts:[…]}
+   ô: số | chuỗi | null | {v, s} (s: 1 tiêu đề bảng, 2 tiêu đề lớn, 3 số 0.0, 4 đậm, 5 chữ phụ, 6 số đậm, 7 số 0.0 đậm, 8 ô nhãn chỉ số)
+   chart = {type:"col"|"bar"|"line"|"pie", title, from:[cột,dòng], to:[cột,dòng] (0-based), cat:[sheet,c,r0,r1], ser:[{name, ref:[sheet,c,r0,r1], color}]} */
+function xbook(sheets){
+  const X=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");
+  const col=i=>{let s="";i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
+  const byName={};sheets.forEach(s=>byName[s.name]=s);
+  const val=(sh,c,r)=>{const row=byName[sh].rows[r]||[];const v=row[c];return v&&typeof v==="object"?v.v:v;};
+  const ref=(a)=>"'"+a[0].replace(/'/g,"''")+"'!$"+col(a[1])+"$"+(a[2]+1)+(a.length>3?":$"+col(a[1])+"$"+(a[3]+1):"");
+  const strCache=a=>{const n=a.length>3?a[3]-a[2]+1:1;let s='<c:strCache><c:ptCount val="'+n+'"/>';for(let i=0;i<n;i++){const v=val(a[0],a[1],a[2]+i);if(v!=null&&v!=="")s+='<c:pt idx="'+i+'"><c:v>'+X(v)+'</c:v></c:pt>';}return s+'</c:strCache>';};
+  const numCache=a=>{const n=a[3]-a[2]+1;let s='<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="'+n+'"/>';for(let i=0;i<n;i++){const v=val(a[0],a[1],a[2]+i);if(typeof v==="number")s+='<c:pt idx="'+i+'"><c:v>'+v+'</c:v></c:pt>';}return s+'</c:numCache>';};
+  const rich=(t,sz)=>'<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="'+sz+'" b="1"/></a:pPr><a:r><a:rPr lang="vi-VN" sz="'+sz+'" b="1"><a:solidFill><a:srgbClr val="1F4F50"/></a:solidFill></a:rPr><a:t>'+X(t)+'</a:t></a:r></a:p></c:rich></c:tx>';
+  const fill=c=>'<a:solidFill><a:srgbClr val="'+c+'"/></a:solidFill>';
+  const PIE=["549B9C","354085","DF6437","009D48","2F6F70","E0A526","8E5BA8","6B7280"];
+  const txPr='<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900"><a:solidFill><a:srgbClr val="4B5563"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="vi-VN"/></a:p></c:txPr>';
+  const chartXml=ch=>{
+    const ser=ch.ser.map((s,i)=>{
+      let x='<c:ser><c:idx val="'+i+'"/><c:order val="'+i+'"/><c:tx><c:v>'+X(s.name)+'</c:v></c:tx>';
+      if(ch.type==="line")x+='<c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="'+s.color+'"/></a:solidFill><a:round/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>'+fill(s.color)+'<a:ln><a:noFill/></a:ln></c:spPr></c:marker>';
+      else if(ch.type==="pie"){x+='<c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr>';const n=ch.cat[3]-ch.cat[2]+1;for(let k=0;k<n;k++)x+='<c:dPt><c:idx val="'+k+'"/><c:bubble3D val="0"/><c:spPr>'+fill(PIE[k%PIE.length])+'<a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>';
+        x+='<c:dLbls><c:numFmt formatCode="0%" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1000" b="1"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="vi-VN"/></a:p></c:txPr><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="1"/></c:dLbls>';}
+      else x+='<c:spPr>'+fill(s.color)+'</c:spPr><c:invertIfNegative val="0"/>'+(ch.labels?'<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>'+txPr+'<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>':'');
+      x+='<c:cat><c:strRef><c:f>'+X(ref(ch.cat))+'</c:f>'+strCache(ch.cat)+'</c:strRef></c:cat><c:val><c:numRef><c:f>'+X(ref(s.ref))+'</c:f>'+numCache(s.ref)+'</c:numRef></c:val>'+(ch.type==="line"?'<c:smooth val="0"/>':'')+'</c:ser>';return x;}).join("");
+    const axes=(hor)=>'<c:catAx><c:axId val="111"/><c:scaling><c:orientation val="'+(hor?"maxMin":"minMax")+'"/></c:scaling><c:delete val="0"/><c:axPos val="'+(hor?"l":"b")+'"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:solidFill><a:srgbClr val="D1D5DB"/></a:solidFill></a:ln></c:spPr>'+txPr+'<c:crossAx val="222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>'+
+      '<c:valAx><c:axId val="222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="'+(hor?"t":"l")+'"/><c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="ECEBE7"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>'+txPr+'<c:crossAx val="111"/><c:crosses val="'+(hor?"max":"autoZero")+'"/><c:crossBetween val="between"/></c:valAx>';
+    let plot;
+    if(ch.type==="pie")plot='<c:pieChart><c:varyColors val="1"/>'+ser+'<c:firstSliceAng val="0"/></c:pieChart>';
+    else if(ch.type==="line")plot='<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>'+ser+'<c:marker val="1"/><c:axId val="111"/><c:axId val="222"/></c:lineChart>'+axes(false);
+    else plot='<c:barChart><c:barDir val="'+(ch.type==="bar"?"bar":"col")+'"/><c:grouping val="clustered"/><c:varyColors val="0"/>'+ser+'<c:gapWidth val="'+(ch.type==="bar"?50:60)+'"/><c:overlap val="-10"/><c:axId val="111"/><c:axId val="222"/></c:barChart>'+axes(ch.type==="bar");
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:title>'+rich(ch.title,1300)+'<c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>'+plot+'</c:plotArea>'+
+      (ch.ser.length>1||ch.type==="pie"?'<c:legend><c:legendPos val="'+(ch.type==="pie"?"r":"b")+'"/><c:overlay val="0"/>'+txPr+'</c:legend>':'')+'<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="D4E7E7"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';};
+  const files=[],ct=[],wbs=[],wbr=[];let nChart=0,nDraw=0;
+  sheets.forEach((sh,si)=>{
+    const n=si+1;let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0" showGridLines="0"'+(si===0?' tabSelected="1"':'')+'>';
+    if(sh.freeze){const m=/([A-Z]+)(\d+)/.exec(sh.freeze),cc=m[1].charCodeAt(0)-65,rr=+m[2]-1;x+='<pane'+(cc?' xSplit="'+cc+'"':'')+(rr?' ySplit="'+rr+'"':'')+' topLeftCell="'+sh.freeze+'" activePane="'+(cc&&rr?"bottomRight":rr?"bottomLeft":"topRight")+'" state="frozen"/>';}
+    x+='</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
+    if(sh.widths)x+='<cols>'+sh.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols>';
+    x+='<sheetData>'+sh.rows.map((row,ri)=>!row?'':'<row r="'+(ri+1)+'"'+(sh.heights&&sh.heights[ri]?' ht="'+sh.heights[ri]+'" customHeight="1"':'')+'>'+row.map((c,ci)=>{if(c==null||c==="")return"";const o=typeof c==="object"?c:{v:c},r=col(ci)+(ri+1),s=o.s?' s="'+o.s+'"':'';
+      if(o.v==null||o.v==="")return '<c r="'+r+'"'+s+'/>';return typeof o.v==="number"?'<c r="'+r+'"'+s+'><v>'+o.v+'</v></c>':'<c r="'+r+'"'+s+' t="inlineStr"><is><t xml:space="preserve">'+X(o.v)+'</t></is></c>';}).join("")+'</row>').join("")+'</sheetData>';
+    if(sh.filter)x+='<autoFilter ref="'+sh.filter+'"/>';
+    if(sh.merges&&sh.merges.length)x+='<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'</mergeCells>';
+    x+='<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>';
+    if(sh.charts&&sh.charts.length){nDraw++;const d=nDraw;x+='<drawing r:id="rId1"/>';
+      files.push(["xl/worksheets/_rels/sheet"+n+".xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing'+d+'.xml"/></Relationships>']);
+      let dr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">',drr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+      sh.charts.forEach((ch,k)=>{nChart++;const id="rId"+(k+1);
+        dr+='<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>'+ch.from[0]+'</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>'+ch.from[1]+'</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>'+ch.to[0]+'</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>'+ch.to[1]+'</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="'+(k+2)+'" name="Biểu đồ '+(k+1)+'"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="'+id+'"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>';
+        drr+='<Relationship Id="'+id+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart'+nChart+'.xml"/>';
+        files.push(["xl/charts/chart"+nChart+".xml",chartXml(ch)]);ct.push('<Override PartName="/xl/charts/chart'+nChart+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>');});
+      files.push(["xl/drawings/drawing"+d+".xml",dr+'</xdr:wsDr>'],["xl/drawings/_rels/drawing"+d+".xml.rels",drr+'</Relationships>']);ct.push('<Override PartName="/xl/drawings/drawing'+d+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>');}
+    files.push(["xl/worksheets/sheet"+n+".xml",x+'</worksheet>']);
+    ct.push('<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+    wbs.push('<sheet name="'+X(sh.name)+'" sheetId="'+n+'" r:id="rId'+n+'"/>');
+    wbr.push('<Relationship Id="rId'+n+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+n+'.xml"/>');});
+  const ns=sheets.length;
+  const defs=sheets.map((sh,i)=>sh.filter?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">'+X("'"+sh.name.replace(/'/g,"''")+"'!$"+sh.filter.replace(/(\d+)/g,"$$$1").replace(":",":$"))+'</definedName>':'').join("");
+  files.unshift(
+    ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+ct.join("")+'</Types>'],
+    ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ["xl/workbook.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'+wbs.join("")+'</sheets>'+(defs?'<definedNames>'+defs+'</definedNames>':'')+'</workbook>'],
+    ["xl/_rels/workbook.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+wbr.join("")+'<Relationship Id="rId'+(ns+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ["xl/styles.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>'+
+      '<fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FF1F4F50"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/></font><font><b/><sz val="18"/><color rgb="FF2F6F70"/><name val="Calibri"/></font></fonts>'+
+      '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F6F70"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD4E7E7"/></left><right style="thin"><color rgb="FFD4E7E7"/></right><top style="thin"><color rgb="FFD4E7E7"/></top><bottom style="thin"><color rgb="FFD4E7E7"/></bottom><diagonal/></border></borders>'+
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">'+
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'+
+      '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'+
+      '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>'+
+      '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'+
+      '<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+      '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'+
+      '<xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+      '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']);
+  // zip (stored)
+  const enc=new TextEncoder(),T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0;}
+  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+  const parts=[],cen=[];let off=0;
+  files.forEach(([name,data])=>{const nb=enc.encode(name),db=enc.encode(data),c=crc(db),h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+    parts.push(h.buffer,nb,db);const ce=new DataView(new ArrayBuffer(46));ce.setUint32(0,0x02014b50,true);ce.setUint16(4,20,true);ce.setUint16(6,20,true);ce.setUint16(8,0x0800,true);ce.setUint32(16,c,true);ce.setUint32(20,db.length,true);ce.setUint32(24,db.length,true);ce.setUint16(28,nb.length,true);ce.setUint32(42,off,true);
+    cen.push(ce.buffer,nb);off+=30+nb.length+db.length;});
+  const cs=cen.reduce((s,b)=>s+b.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+// Dựng file Excel thống kê từ STATS + bảng đang hiển thị
+function statsWorkbook(){
+  const tb=$("stTbl"),rows=tb._rows||[],tabs=tb._tabs||[],L=tb._labels||{},mon=STATS.month,Y=+mon.slice(0,4),M=+mon.slice(5);
+  const tl=t=>(L[t]||t).replace(/^[^\p{L}\p{N}]+/u,"").trim()||t, rn={admin:"Quản trị viên",kq:"Xem + nạp phiếu",view:"Chỉ xem"};
+  const now=new Date(Date.now()+7*3600e3),lastDay=(now.getUTCFullYear()===Y&&now.getUTCMonth()+1===M)?now.getUTCDate():new Date(Date.UTC(Y,M,0)).getUTCDate();
+  const H=v=>Math.round((v||0)/360)/10, P=v=>Math.round((v||0)/6)/10;
+  // theo ngày
+  const days=[];for(let d=1;d<=lastDay;d++){const k=String(d).padStart(2,"0");const o={k,lbl:k+"/"+String(M).padStart(2,"0"),users:0,nv:0,on:0,tab:{}};
+    rows.forEach(x=>{const v=(x.r.days||{})[k];if(!v)return;let any=false,nv=0,on=0;
+      for(const t in v){if(t==="_v"){nv+=v._v.length;v._v.forEach(e=>on+=e[1]||0);}else if(t==="_d"){for(const q in v._d)on+=v._d[q];}else if(t==="_login"){if(v._login)any=true;}else if(t[0]!=="_"&&v[t]){o.tab[t]=(o.tab[t]||0)+v[t];any=true;}}
+      if(!v._v&&v._login)nv+=v._login;if(nv)any=true;if(any)o.users++;o.nv+=nv;o.on+=on;});days.push(o);}
+  const act=rows.filter(x=>x.nv||x.login||x.tot),totNv=rows.reduce((s,x)=>s+x.nv,0),totOn=rows.reduce((s,x)=>s+x.on,0),tabTot=tabs.map(t=>rows.reduce((s,x)=>s+(x.sum[t]||0),0));
+  const byRole={};rows.forEach(x=>{const r=rn[x.a.role]||x.a.role;byRole[r]=byRole[r]||{n:0,a:0};byRole[r].n++;if(x.nv||x.login||x.tot)byRole[r].a++;});
+  const peak=days.reduce((b,d)=>d.users>b.users?d:b,{users:-1});
+  // Sheet 1: Tổng quan
+  const S1="Tổng quan",r1=[];const hdr=a=>a.map(v=>({v,s:1}));
+  r1[0]=[{v:"THỐNG KÊ TRUY CẬP WEB XƯỞNG PHỤ TRỢ — THÁNG "+M+"/"+Y,s:2}];
+  r1[1]=[{v:"xuongphutro.com · xuất lúc "+now.toISOString().slice(11,16)+" "+now.toISOString().slice(0,10).split("-").reverse().join("/")+" (giờ VN) · thời gian online chỉ tính khi trang đang mở trên màn hình và có thao tác",s:5}];
+  r1[3]=[{v:"Tài khoản có vào web",s:8},null,{v:"Lần vào web",s:8},null,{v:"Tổng giờ online",s:8},null,{v:peak.users>0?"Ngày đông nhất: "+peak.users+" người":"Ngày đông nhất",s:8},null];
+  r1[4]=[{v:act.length+" / "+rows.length,s:9},null,{v:totNv,s:9},null,{v:H(totOn),s:9},null,{v:peak.users>0?peak.lbl:"—",s:9},null];
+  const r0=6;r1[r0]=hdr(["Ngày","Số người vào","Lần vào web","Giờ online"].concat(tabs.map(t=>"Lượt "+tl(t))));
+  days.forEach((d,i)=>{r1[r0+1+i]=[{v:d.lbl,s:6},{v:d.users,s:6},{v:d.nv,s:6},{v:H(d.on),s:3}].concat(tabs.map(t=>({v:d.tab[t]||0,s:6})));});
+  const rEnd=r0+days.length;r1[rEnd+1]=[{v:"Cộng",s:8},{v:act.length,s:8},{v:totNv,s:8},{v:H(totOn),s:7}].concat(tabTot.map(v=>({v,s:8})));
+  r1[rEnd+1][1].v="—";
+  const tc=4+tabs.length+1; // cột bảng phụ (lượt theo tab)
+  r1[r0][tc]={v:"Tab",s:1};r1[r0][tc+1]={v:"Lượt xem",s:1};tabs.forEach((t,i)=>{r1[r0+1+i]=r1[r0+1+i]||[];r1[r0+1+i][tc]={v:tl(t),s:6};r1[r0+1+i][tc+1]={v:tabTot[i],s:6};});
+  const rr=r0+tabs.length+2;r1[rr]=r1[rr]||[];r1[rr][tc]={v:"Nhóm quyền",s:1};r1[rr][tc+1]={v:"Có vào",s:1};r1[rr][tc+2]={v:"Tổng TK",s:1};
+  Object.keys(byRole).forEach((k,i)=>{const R=rr+1+i;r1[R]=r1[R]||[];r1[R][tc]={v:k,s:6};r1[R][tc+1]={v:byRole[k].a,s:6};r1[R][tc+2]={v:byRole[k].n,s:6};});
+  const cw=tc+4,chTop=Math.max(rEnd+3,rr+Object.keys(byRole).length+2);
+  const s1={name:S1,rows:r1,widths:[12,13,13,12].concat(tabs.map(()=>13),[3,22,12,10]),merges:["A1:"+col26(cw)+"1","A4:B4","C4:D4","E4:F4","G4:H4","A5:B5","C5:D5","E5:F5","G5:H5"],heights:{0:28,4:34},freeze:"A"+(r0+2),
+    charts:[
+      {type:"col",title:"Số người vào web và số lần vào theo ngày",from:[tc+4,r0],to:[tc+14,r0+18],cat:[S1,0,r0+1,rEnd],ser:[{name:"Số người vào",ref:[S1,1,r0+1,rEnd],color:"549B9C"},{name:"Lần vào web",ref:[S1,2,r0+1,rEnd],color:"354085"}]},
+      {type:"line",title:"Tổng giờ online theo ngày",from:[tc+4,r0+19],to:[tc+14,r0+36],cat:[S1,0,r0+1,rEnd],ser:[{name:"Giờ online",ref:[S1,3,r0+1,rEnd],color:"DF6437"}]},
+      {type:"pie",title:"Tỷ lệ lượt xem theo tab",from:[tc+4,r0+37],to:[tc+14,r0+55],cat:[S1,tc,r0+1,r0+tabs.length],ser:[{name:"Lượt xem",ref:[S1,tc+1,r0+1,r0+tabs.length],color:"549B9C"}]}]};
+  // Sheet 2: Theo tài khoản (xếp theo thời gian online)
+  const S2n="Theo tài khoản",r2=[],acc=rows.slice().sort((a,b)=>b.on-a.on||b.nv-a.nv||a.a.user.localeCompare(b.a.user));
+  r2[0]=[{v:"THỐNG KÊ THEO TÀI KHOẢN — THÁNG "+M+"/"+Y,s:2}];r2[1]=[{v:"Xếp theo tổng thời gian online, giảm dần. Tài khoản chưa vào web trong tháng nằm cuối bảng.",s:5}];
+  r2[3]=hdr(["STT","Tài khoản","Họ tên / ghi chú","Quyền","Trạng thái","Số ngày vào","Lần vào web","Số lần đăng nhập","Giờ online","TB phút/lần"].concat(tabs.map(t=>"Lượt "+tl(t)),["Lần cuối vào"]));
+  acc.forEach((x,i)=>{r2[4+i]=[{v:i+1,s:6},{v:x.a.user,s:4},{v:x.a.name&&x.a.name!==x.a.user?x.a.name:"",s:6},{v:rn[x.a.role]||x.a.role||"",s:6},{v:x.a.gone?"Đã xóa":x.a.disabled?"Khóa":(x.nv||x.login||x.tot)?"Có vào":"Chưa vào",s:6},{v:x.nd,s:6},{v:x.nv,s:6},{v:x.login,s:6},{v:H(x.on),s:3},{v:x.nv?P(x.on/x.nv):0,s:3}]
+    .concat(tabs.map(t=>({v:x.sum[t]||0,s:6})),[{v:x.last?xdt(x.last):"",s:6}]);});
+  const topN=Math.max(1,Math.min(15,acc.filter(x=>x.on>0).length||Math.min(15,acc.length))),lc=11+tabs.length;
+  const s2={name:S2n,rows:r2,widths:[6,16,26,16,11,10,10,11,10,10].concat(tabs.map(()=>12),[17]),freeze:"C5",filter:"A4:"+col26(lc-1)+(4+acc.length),merges:["A1:H1"],heights:{0:28,3:32},
+    charts:[{type:"bar",title:"Top "+topN+" tài khoản online nhiều nhất (giờ)",labels:true,from:[lc+1,3],to:[lc+10,Math.max(24,4+topN*1.6|0)],cat:[S2n,1,4,3+topN],ser:[{name:"Giờ online",ref:[S2n,8,4,3+topN],color:"2F6F70"}]}]};
+  // Sheet 3: chi tiết từng lần vào
+  const S3="Chi tiết lần vào",r3=[];r3[0]=[{v:"CHI TIẾT TỪNG LẦN VÀO WEB — THÁNG "+M+"/"+Y,s:2}];r3[2]=hdr(["Ngày","Giờ vào","Tài khoản","Họ tên / ghi chú","Quyền","Thời gian online (phút)"]);
+  const list=[];rows.forEach(x=>Object.keys(x.r.days||{}).forEach(k=>{const v=x.r.days[k];(v._v||[]).forEach(e=>list.push([k,e[0],x,e[1]||0]));}));
+  list.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]<b[1]?-1:1);
+  list.forEach((e,i)=>{r3[3+i]=[{v:e[0]+"/"+String(M).padStart(2,"0")+"/"+Y,s:6},{v:e[1],s:6},{v:e[2].a.user,s:4},{v:e[2].a.name&&e[2].a.name!==e[2].a.user?e[2].a.name:"",s:6},{v:rn[e[2].a.role]||e[2].a.role||"",s:6},{v:P(e[3]),s:3}];});
+  if(!list.length)r3[3]=[{v:"Chưa có lần vào nào được ghi trong tháng này.",s:5}];
+  const s3={name:S3,rows:r3,widths:[12,9,16,26,16,14],freeze:"A4",filter:list.length?"A3:F"+(3+list.length):null,merges:["A1:F1"],heights:{0:28,2:30}};
+  return xbook([s1,s2,s3]);
+}
+function col26(i){let s="";i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;}
+
 function fmtDur(sec){sec=Math.round(sec||0);if(sec<60)return sec?"< 1 phút":"0";const m=Math.round(sec/60);if(m<60)return m+" phút";const h=Math.floor(m/60),mm=m%60;return h+" giờ"+(mm?" "+mm+" phút":"");}
 async function openStats(m){$("authMenu").classList.remove("show");xaOpen("ovStats");$("stTbl").innerHTML='<tr><td style="color:#6b7280;padding:16px">Đang tải…</td></tr>';
   try{STATS=await xapi("/api/stats"+(m?"?m="+encodeURIComponent(m):""));}catch(e){$("stTbl").innerHTML='<tr><td style="color:#c23131;padding:16px">'+xesc(e.message)+'</td></tr>';return;}
@@ -1010,6 +1153,7 @@ $("stTbl").onclick=e=>{const tr=e.target.closest("tr.st-row");if(!tr)return;cons
   tr.after(det);};
 $("stMonth").onchange=()=>openStats($("stMonth").value);$("stReload").onclick=()=>openStats($("stMonth").value);
 $("btnStats").onclick=()=>openStats();
+$("stXlsx").onclick=()=>{if(!STATS||!$("stTbl")._rows){alert("Chưa có dữ liệu thống kê.");return;}try{const b=statsWorkbook(),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Thong ke truy cap "+STATS.month+".xlsx";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}catch(e){alert("Không tạo được file Excel: "+e.message);}};
 // Lịch sử: các gói của cùng 1 lần nạp (cùng mã "up") gộp thành 1 dòng
 const ACTS={"kq.upload":["🧪 Nạp phiếu Kết quả phân tích",""],"kq.reset":["🧪 Xóa toàn bộ phiếu đã nạp","rd"],"nhansu.save":["👥 Lưu dữ liệu Nhân sự","nv"],"nhansu.restore":["👥 Khôi phục Nhân sự từ file","nv"],"user.create":["➕ Tạo tài khoản","or"],"user.update":["✏️ Sửa tài khoản","or"],"user.delete":["🗑 Xóa tài khoản","rd"],"user.import":["📥 Nhập tài khoản từ Excel","or"],"kq.delete":["🗑 Xóa phiếu khỏi web","rd"],"kq.spec":["📏 Chỉnh giới hạn min/max","nv"]};
 let LOG=[],LOGALL=false;
