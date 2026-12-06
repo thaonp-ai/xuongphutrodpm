@@ -187,6 +187,7 @@ body:not(.is-root) .root{display:none!important}
 #spTable tr.cu td:nth-child(5){color:#2F6F70;font-weight:600}
 #spTable input.bad{border-color:#c23131;background:#fdecec}
 .cust-m{color:#DF6437;font-weight:700;cursor:help}
+.kpi.clk{cursor:pointer}.kpi.clk:hover{box-shadow:0 0 0 2px #549B9C55}
 #mdlg .info{background:#FDEEE7;border:1px solid #f6cdb9;color:#7a3416;border-radius:9px;padding:9px 12px;margin:10px 0 4px;font-size:13px}
 #mdlg .mbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 6px}
 #mdlg tr.sel td{background:#fff5f2}
@@ -342,7 +343,7 @@ body:not(.is-root) .root{display:none!important}
   <section id="tab-sample" class="hide">
     <div class="layout">
       <div class="card" style="padding:8px">
-        <input type="search" id="sSearch" placeholder="Tìm điểm mẫu… (vd: tk105, nuoc song, 30P4001)" style="width:100%" autocomplete="off">
+        <input type="search" id="sSearch" placeholder="Tìm điểm mẫu hoặc tên phiếu… (vd: tk105, nuoc song, NaOCl)" style="width:100%" autocomplete="off">
         <div class="slist" id="sList"></div>
       </div>
       <div>
@@ -867,7 +868,7 @@ function renderOverview(){
     ['Vượt giới hạn', out.length, judged.length ? 'trên '+judged.length.toLocaleString('vi-VN')+' kết quả có tiêu chuẩn' : '', '⚠️'],
     ['Tỷ lệ đạt', rate==null?'–':rate.toFixed(1).replace('.',',')+'%', '', '✅'],
     ['Phiếu mới nhất', lastRep?fmtDate(lastRep.date).slice(0,5):'–', lastRep?lastRep.file.replace(/\.pdf$/i,''):'', '🕒']
-  ].map(function(k,i){ return '<div class="card kpi"><div class="ic">'+k[3]+'</div><div class="lbl">'+k[0]+'</div><div class="val"'+(i===2&&out.length?' style="color:var(--crit)"':'')+'>'+k[1]+'</div><div class="meta">'+esc(k[2])+'</div></div>'; }).join('');
+  ].map(function(k,i){ return '<div class="card kpi'+(i===4&&lastRep?' clk" data-file="'+esc(lastRep.file)+'" title="Bấm để xem các kết quả của phiếu này':'')+'"><div class="ic">'+k[3]+'</div><div class="lbl">'+k[0]+'</div><div class="val"'+(i===2&&out.length?' style="color:var(--crit)"':'')+'>'+k[1]+'</div><div class="meta">'+esc(k[2])+'</div></div>'; }).join('');
   animateKpis();
   // bảng vượt
   $('#outMeta').textContent = out.length ? out.length+' kết quả, mới nhất trước' : 'Không có kết quả vượt giới hạn trong khoảng thời gian đã chọn ✓';
@@ -938,6 +939,9 @@ function renderSample(){
   var recs=filtered(), Q=SM.query($('#sSearch').value);
   var cnt={}, outc={}; recs.forEach(function(r){ cnt[r.sk]=(cnt[r.sk]||0)+1; if(r.status==='out') outc[r.sk]=(outc[r.sk]||0)+1; });
   var sc={}; S.samples.forEach(function(s){ if (cnt[s.key]) sc[s.key] = SM.score(Q, s.find); });
+  // gõ tên phiếu (vd NaOCl-06.12.2026-K4-L1) → hiện các điểm mẫu có trong phiếu đó (06/12/2026)
+  if (Q){ var PF = S.pfcache || (S.pfcache = {}), mf = {};
+    recs.forEach(function(r){ if (mf[r.file] == null) mf[r.file] = SM.score(Q, PF[r.file] || (PF[r.file] = SM.prep(r.file))); if (mf[r.file] >= 100 && (sc[r.sk]||0) < mf[r.file]) sc[r.sk] = mf[r.file]; }); }
   var list=S.samples.filter(function(s){ return sc[s.key] > 0; });
   // có kết quả khớp đủ (≥70) thì chỉ hiện gần đúng khi không có gì khớp
   var good = list.filter(function(s){ return sc[s.key] >= 70; }), fuzzy = !good.length && list.length;
@@ -1008,7 +1012,14 @@ function renderData(){
     if (!dataRows.length){ dataRows = base.filter(function(r,i){ return scs[i] > 0; }); fuzzyD = dataRows.length > 0; }
   } else dataRows = base;
   dataRows = dataRows.slice().reverse();
-  $('#dMeta').textContent = (fuzzyD ? '🔎 Không có kết quả khớp hoàn toàn — hiện kết quả gần đúng: ' : '') + dataRows.length.toLocaleString('vi-VN')+' kết quả'+(dataRows.length>1000?' (hiển thị 1.000 dòng mới nhất; CSV xuất đủ)':'');
+  var emptyRep = '';
+  if (Q){ var seenF = {}; if (!fuzzyD) dataRows.forEach(function(r){ seenF[r.file]=1; });
+    var miss = S.reports.filter(function(R){ if (seenF[R.file]) return false; var sc = SM.score(Q, S.pfcache[R.file] || (S.pfcache[R.file] = SM.prep(R.file))); return sc >= 100; });
+    if (miss.length){
+      emptyRep = miss.slice(0,3).map(function(R){ var n=S.recs.filter(function(x){return x.file===R.file;}).length;
+        return '⚠ Phiếu “'+R.file.replace(/\.+pdf$/i,'')+'” ('+fmtDate(R.date)+') '+(n ? 'có '+n+' kết quả nhưng nằm ngoài bộ lọc đang chọn (thời gian/tần suất/kíp/unit) — chọn “Tất cả” để xem.' : 'đã nạp nhưng KHÔNG đọc được kết quả nào (có thể phiếu khác mẫu định dạng thường dùng).'); }).join('\n'); } }
+  $('#dMeta').style.whiteSpace = 'pre-line';
+  $('#dMeta').textContent = (emptyRep ? emptyRep + '\n' : '') + (fuzzyD ? '🔎 Không có kết quả khớp hoàn toàn — hiện kết quả gần đúng: ' : '') + dataRows.length.toLocaleString('vi-VN')+' kết quả'+(dataRows.length>1000?' (hiển thị 1.000 dòng mới nhất; CSV xuất đủ)':'');
   $('#dTable').innerHTML='<tr><th>Ngày</th><th>Giờ</th><th>Kíp</th><th>Điểm mẫu</th><th>Tên mẫu</th><th>Chỉ tiêu</th><th class="num">Kết quả</th><th>Đơn vị</th><th>Mong muốn</th><th>Đánh giá</th><th>Phiếu</th><th class="root"></th></tr>'+
     dataRows.slice(0,1000).map(function(r){ var s=S.sIdx[r.sk]; return '<tr><td>'+fmtDate(r.date)+'</td><td>'+esc(r.time)+'</td><td>'+esc(r.kip)+'</td><td>'+esc(s.point)+'</td><td>'+esc(s.label)+'</td><td>'+esc(r.comp)+'</td><td class="num">'+esc(r.raw)+'</td><td>'+esc(r.unit)+'</td><td>'+esc(r.specRaw)+(r.custom?' <span class="cust-m" title="Quản trị viên đã chỉnh · phiếu ghi: '+esc(r.specPdf||'—')+'">✎</span>':'')+'</td><td>'+stHtml(r.status)+'</td>'+fileCell(r.file)+'<td class="root"><button class="trash" data-rid="'+r.rid+'" title="Xóa phiếu '+esc(r.file)+' khỏi web (cả phiếu, mọi kết quả)">🗑</button></td></tr>'; }).join('');
 }
@@ -1164,6 +1175,9 @@ $('#odlg').addEventListener('click', function(e){ if(e.target===this) closeOut()
 document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !$('#odlg').classList.contains('hide')) closeOut(); });
 $('#oChart').onclick=function(){ closeOut(); if(OUT_SK) goSample(OUT_SK); };
 $('#sCharts').addEventListener('click', function(e){ var o=e.target.closest('[data-oc]'); if(o && S.sel) showOut(S.sel, o.dataset.oc); });
+// bấm ô “Phiếu mới nhất” → tab Dữ liệu lọc theo tên phiếu (06/12/2026)
+$('#kpis').addEventListener('click', function(e){ var c=e.target.closest('[data-file]'); if(c) goFile(c.dataset.file); });
+function goFile(f){ $('#dSearch').value=f.replace(/\.+pdf$/i,''); $$('nav [data-tab]').forEach(function(x){x.classList.toggle('on',x.dataset.tab==='data');}); S.tab='data'; render(); window.scrollTo(0,0); }
 function goSample(sk){ S.sel=sk; $$('nav [data-tab]').forEach(function(x){x.classList.toggle('on',x.dataset.tab==='sample');}); S.tab='sample'; render(); window.scrollTo(0,0); }
 syncRangeUI();
 $('#range').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; setRange(b.dataset.d); };

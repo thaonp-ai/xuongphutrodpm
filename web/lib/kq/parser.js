@@ -221,8 +221,9 @@ var KQPT = (function () {
   function nameFromFile(fn) {
     // Uti-10.11.26-K2-DK-L2.pdf  / X.Uti -01.01.26-K2-YC-L1.pdf
     var o = {}, b = fn.replace(/\.pdf$/i, '');
-    var m = b.match(/(\d{1,2})\.(\d{1,2})\.(\d{2})/);
-    if (m) o.date = '20' + m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    // năm 2 hoặc 4 chữ số (NaOCl-06.12.2026-K4-L1.pdf — sửa 06/12/2026, trước đây đọc nhầm thành 2020)
+    var m = b.match(/(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)/);
+    if (m) o.date = (m[3].length === 4 ? m[3] : '20' + m[3]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
     m = b.match(/-K(\d)/i); if (m) o.kip = m[1];
     m = b.match(/-(DK|YC)/i); if (m) o.type = m[1].toUpperCase();
     m = b.match(/-L(\d)/i); if (m) o.lan = m[1];
