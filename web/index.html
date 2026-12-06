@@ -955,7 +955,7 @@ function visitGet(){let v=null;try{v=JSON.parse(sessionStorage.getItem("xpt_visi
   if(!v||v.user!==AUTH_USER||Date.now()-(v.last||0)>30*60*1000)v={id:Math.random().toString(36).slice(2,10)+Date.now().toString(36),user:AUTH_USER,at:new Date().toISOString(),dur:0,last:Date.now(),tabs:{},labels:{},sentAt:0,dirty:true};
   return v;}
 function visitSet(v){try{sessionStorage.setItem("xpt_visit",JSON.stringify(v))}catch(e){}}
-function tmFlush(force){if(!HOSTED)return;try{if(!AUTH_USER)return;}catch(e){return;}
+function tmFlush(force){if(!HOSTED)return;try{if(!AUTH_USER||AUTH_ROLE==="admin")return;}catch(e){return;}
   const v=visitGet(),sec=tmTake();if(sec){v.dur+=sec;v.dirty=true;}v.last=Date.now();visitSet(v);
   if(!v.dirty)return;
   if(!force&&Date.now()-(v.sentAt||Date.parse(v.at))<TQ_EVERY)return;

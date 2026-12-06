@@ -308,7 +308,7 @@ async function api(req, env, url) {
       // tiết kiệm lượt ghi KV: chỉ cập nhật “đăng nhập gần nhất” khi đã cũ hơn 12 giờ
       if (us[user] && (!us[user].lastLogin || Date.now() - Date.parse(us[user].lastLogin) > 12 * 3600 * 1000)) { us[user].lastLogin = new Date().toISOString(); await env.NHANSU.put("users", JSON.stringify(us)); }
     }
-    await track(env, who, "_login", "Đăng nhập");
+    if (who.role !== "admin") await track(env, who, "_login", "Đăng nhập"); // không thống kê quản trị viên (06/12/2026)
     return json(who, 200, {
       "set-cookie": `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL}`,
     });
@@ -352,6 +352,7 @@ async function api(req, env, url) {
   if (p === "/api/track" && m === "POST") {
     const me = await sessionInfo(req, env);
     if (!me) return json(NEED_LOGIN, 401);
+    if (me.role === "admin") return json({ ok: true, skipped: "admin" }); // không thống kê quản trị viên (người dùng yêu cầu 06/12/2026)
     const b = await body();
     // Lần vào web (05/12/2026): {visit:{id,at,dur}, tabs:{tab:lượt}, labels:{tab:tên}} — gửi khi đóng web / mỗi 1 giờ
     if (b.visit && typeof b.visit === "object") { await trackVisit(env, me, b.visit, b.tabs, b.labels); return json({ ok: true }); }
@@ -379,10 +380,9 @@ async function api(req, env, url) {
     } while (cursor);
     const vn = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
     const mon = /^\d{4}-\d{2}$/.test(url.searchParams.get("m") || "") ? url.searchParams.get("m") : vn;
-    const recs = (await Promise.all(names.filter((n) => n.startsWith("st:" + mon + ":")).slice(0, 200).map((n) => env.NHANSU.get(n, "json")))).filter(Boolean);
-    const us = await getUsers(env), a = await getAccount(env);
-    const accounts = [{ user: a ? a.user : "admin", name: "Quản trị viên", role: "admin" }]
-      .concat(Object.keys(us).sort().map((k) => ({ user: k, name: us[k].name || k, role: us[k].role || "kq", disabled: !!us[k].disabled })));
+    const recs = (await Promise.all(names.filter((n) => n.startsWith("st:" + mon + ":")).slice(0, 200).map((n) => env.NHANSU.get(n, "json")))).filter((r) => r && r.role !== "admin"); // bỏ quản trị viên khỏi thống kê (06/12/2026)
+    const us = await getUsers(env);
+    const accounts = [].concat(Object.keys(us).sort().map((k) => ({ user: k, name: us[k].name || k, role: us[k].role || "kq", disabled: !!us[k].disabled })));
     months.add(vn);
     return json({ month: mon, months: [...months].sort().reverse(), records: recs, accounts, roles: ROLES });
   }
