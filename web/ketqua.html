@@ -175,7 +175,9 @@ body:not(.is-root) .root{display:none!important}
 .btn.dangerfill{background:#c23131;border-color:#c23131;color:#fff}.btn.dangerfill:disabled{opacity:.5;cursor:not-allowed}
 #mdlg .box{width:min(980px,100%)}
 #mdlg .hd h2{color:#c23131}
-#spdlg .hd h2{color:#2F6F70}
+#spdlg .hd h2,#undlg .hd h2{color:#2F6F70}
+#undlg .info{background:#E8F3F3;border:1px solid #bcdcdc;color:#1f4f50;border-radius:9px;padding:9px 12px;margin:10px 0;font-size:13px}
+#unTable{width:100%;border-collapse:collapse;font-size:13px}#unTable th,#unTable td{padding:5px 8px;border-top:1px solid var(--border);text-align:left}#unTable td.num,#unTable th.num{text-align:right}
 #spdlg .mbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:10px 0 6px}
 #spdlg .info,#mdlg .info{}
 #spdlg .info{background:#E8F3F3;border:1px solid #bcdcdc;color:#1f4f50;border-radius:9px;padding:9px 12px;margin:10px 0 4px;font-size:13px}
@@ -285,6 +287,7 @@ body:not(.is-root) .root{display:none!important}
     </div>
     <div class="grow"></div>
     <span class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusTxt">Đang kết nối…</span></span>
+    <button class="btn root" id="btnUnit" title="Xuất / nhập bảng phân loại Unit ↔ điểm mẫu bằng Excel (chỉ quản trị viên)">🏷<span class="bl"> Unit</span></button>
     <button class="btn root" id="btnSpec" title="Chỉnh giới hạn min/max của từng chỉ tiêu (chỉ quản trị viên), nhập/xuất bằng Excel">📏<span class="bl"> Giới hạn min/max</span></button>
     <button class="btn adm" id="btnHist" title="Xem lịch sử các lần nạp phiếu">📜<span class="bl"> Lịch sử nạp</span></button>
     <label class="btn adm" id="btnUploadDir" title="Chọn cả thư mục (vd “Kết quả phân tích” hoặc “THANG 11”) – trang tự bỏ qua phiếu đã nạp">📁<span class="bl"> Nạp cả thư mục</span>
@@ -382,6 +385,9 @@ body:not(.is-root) .root{display:none!important}
 <div class="bd"><div class="mbar"><input type="search" id="spSearch" placeholder="Tìm điểm mẫu, chỉ tiêu, unit…" style="flex:1;min-width:240px"><label class="sub"><input type="checkbox" id="spOnly"> Chỉ chỉ tiêu đã chỉnh</label><span class="sub" id="spCount"></span></div>
 <div class="info hide" id="spInfo"></div><table id="spTable"></table></div>
 <div class="ft"><button class="btn" id="spXlsx" title="Tải toàn bộ danh sách chỉ tiêu ra Excel, điền cột Min/Max rồi nạp lại">⬇ Tải file Excel</button><label class="btn" title="Nạp file Excel đã điền cột Min/Max">📥 Nhập từ Excel<input type="file" id="spFile" accept=".xlsx" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"></label><span class="sub" id="spDirty" style="margin-right:auto;align-self:center"></span><button class="btn" id="spClose2">Hủy</button><button class="btn primary" id="spSave" disabled>💾 Lưu thay đổi</button></div></div></div>
+<div class="odlg hide" id="undlg" role="dialog" aria-modal="true"><div class="box" style="width:min(760px,100%)"><div class="hd"><div style="flex:1;min-width:0"><h2>🏷 Phân loại Unit ↔ điểm mẫu</h2><div class="meta">Chỉ quản trị viên. Tải file Excel (mỗi điểm mẫu một dòng, cột <b>Unit</b> và <b>Tên mẫu</b>), sửa cột Unit rồi nhập lại. File nhập sẽ <b>thay toàn bộ</b> bảng phân loại; Unit để trống = “Chưa phân loại”. Dùng được cả file “Phân loại Unit.xlsx” cũ.</div></div><button class="btn" id="unClose">✕ Đóng</button></div>
+<div class="bd"><div id="unInfo" class="info"></div><table id="unTable"></table></div>
+<div class="ft"><button class="btn" id="unXlsx">⬇ Tải file Excel</button><label class="btn primary">📥 Nhập từ Excel<input type="file" id="unFile" accept=".xlsx" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"></label></div></div></div>
 <div class="toast" id="toast"></div>
 <script src="lib/kq/parser.js"></script>
 <script>
@@ -525,7 +531,7 @@ async function connect(){
   try { var f = await fetch('data/ketqua.json', {cache:'no-store'}); if (f.ok){ var fj = await f.json(); Object.assign(merged, fj.reports||{}); lastAt = fj.at || null; lastN = Object.keys(fj.reports||{}).length; fjPaths = fj.paths || {}; Object.keys(fj.reports||{}).forEach(function(id){ atOf[id] = fj.at || ''; }); } } catch(e){}
   try {
     var r = await fetch('/api/ketqua', {cache:'no-store', credentials:'same-origin'});
-    if (r.ok){ var j = await r.json(); S.paths = Object.assign({}, fjPaths, j.paths || {}); S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); S.pdfs = Object.assign(j.pdfs || {}, S.pdfsLocal || {}); S.specs = j.specs || {}; (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
+    if (r.ok){ var j = await r.json(); S.paths = Object.assign({}, fjPaths, j.paths || {}); S.deleted = Object.assign({}, j.deleted || {}, S.delLocal || {}); S.pdfs = Object.assign(j.pdfs || {}, S.pdfsLocal || {}); S.specs = j.specs || {}; if (j.units && j.units.items && j.units.items.length) setUnitDoc(j.units, 'web'); (j.batches||[]).forEach(function(b){ Object.assign(merged, b.reports||{}); Object.keys(b.reports||{}).forEach(function(id){ atOf[id] = b.at || ''; }); if (!lastAt || b.at > lastAt){ lastAt=b.at; lastN=Object.keys(b.reports||{}).length; } }); }
   } catch(e){ setStatus('', 'Không tải được dữ liệu web'); }
   // Phiếu vừa nạp trong phiên này: Cloudflare KV có thể mất tới ~1 phút mới liệt kê khóa mới,
   // nên giữ bản cục bộ để số liệu cập nhật ngay, không phải tải lại trang.
@@ -686,9 +692,13 @@ var NO_UNIT='Chưa phân loại';
 function ukey(t){ return KQPT.fold(String(t||'')).replace(/[^a-z0-9]+/g,''); }
 async function loadUnits(){
   try { var r=await fetch('data/unit.json',{cache:'no-store'}); if(!r.ok) return; var j=await r.json();
-    S.unitMap={}; S.unitOrder=[];
-    (j.items||[]).forEach(function(it){ S.unitMap[ukey(it.sample)]=it.unit; if(S.unitOrder.indexOf(it.unit)<0) S.unitOrder.push(it.unit); });
+    setUnitDoc(j, 'file');
   } catch(e){}
+}
+// bảng phân loại: web/data/unit.json, hoặc bản quản trị viên nhập từ Excel trên web (KV kq:unit, ưu tiên — 06/12/2026)
+function setUnitDoc(j, from){
+  S.unitMap={}; S.unitOrder=[]; S.unitItems=(j.items||[]).slice(); S.unitSrc={from:from, at:j.updatedAt||'', by:j.by||'', source:j.source||''};
+  S.unitItems.forEach(function(it){ S.unitMap[ukey(it.sample)]=it.unit; if(S.unitOrder.indexOf(it.unit)<0) S.unitOrder.push(it.unit); });
 }
 function unitOf(s){
   if (!S.unitMap) return '';
@@ -1217,6 +1227,53 @@ $('#dirInput').addEventListener('change', async function(e){ var f=Array.prototy
 /* ---------------- xóa phiếu (chỉ quản trị viên) ---------------- */
 var M = { sel:{}, info:'' };
 function isRoot(){ return document.body.classList.contains('is-root'); }
+/* ---------------- phân loại unit: xuất / nhập Excel (người dùng yêu cầu 06/12/2026) ---------------- */
+function unitRows(){ // mỗi điểm mẫu đang có trên web + các dòng phân loại chưa khớp điểm mẫu nào (giữ lại để không mất)
+  var cnt={}; (S.recs||[]).forEach(function(r){ cnt[r.sk]=(cnt[r.sk]||0)+1; });
+  var used={}, rows=S.samples.map(function(s){ var names=Object.keys(s.names||{}).concat([s.label]); names.forEach(function(n){ used[ukey(n)]=1; });
+    return {unit: s.unit===NO_UNIT ? '' : (s.unit||''), sample:s.label, point:s.point||'', other:Object.keys(s.names||{}).filter(function(n){ return ukey(n)!==ukey(s.label); }).join('; '), n:cnt[s.key]||0}; });
+  (S.unitItems||[]).forEach(function(it){ if (!used[ukey(it.sample)]){ used[ukey(it.sample)]=1; rows.push({unit:it.unit, sample:it.sample, point:'', other:'', n:0}); } });
+  return rows.sort(function(a,b){ return (a.unit||'~').localeCompare(b.unit||'~','vi') || a.sample.localeCompare(b.sample,'vi'); });
+}
+function openUnits(){
+  if (!isRoot()){ toast('Chỉ quản trị viên'); return; }
+  var rows=unitRows(), by={}; rows.forEach(function(r){ var u=r.unit||NO_UNIT; by[u]=by[u]||{n:0,k:0}; by[u].n++; by[u].k+=r.n; });
+  var src=S.unitSrc||{}, us=Object.keys(by).sort(function(a,b){ return (a===NO_UNIT)-(b===NO_UNIT) || a.localeCompare(b,'vi'); });
+  $('#unInfo').innerHTML = 'Đang dùng: '+(src.from==='web' ? 'bảng nhập trên web'+(src.by?' bởi <b>'+esc(src.by)+'</b>':'')+(src.at?' lúc '+esc(fmtTs(Date.parse(src.at))):'')+(src.source?' (file '+esc(src.source)+')':'') : src.from==='file' ? 'file Phân loại Unit.xlsx (bản trên web)' : 'chưa có bảng phân loại')+' · <b>'+(us.length-(by[NO_UNIT]?1:0))+'</b> unit · <b>'+rows.length+'</b> điểm mẫu'+(by[NO_UNIT]?' · <b style="color:#b45309">'+by[NO_UNIT].n+' chưa phân loại</b>':'');
+  $('#unTable').innerHTML='<tr><th>Unit</th><th class="num">Số điểm mẫu</th><th class="num">Số kết quả</th></tr>'+us.map(function(u){ return '<tr><td>'+(u===NO_UNIT?'<i>'+esc(u)+'</i>':esc(u))+'</td><td class="num">'+by[u].n+'</td><td class="num">'+by[u].k.toLocaleString('vi-VN')+'</td></tr>'; }).join('');
+  $('#undlg').classList.remove('hide');
+}
+$('#btnUnit').onclick=openUnits;
+$('#unClose').onclick=function(){ $('#undlg').classList.add('hide'); };
+$('#unXlsx').onclick=function(){
+  var rows=unitRows().map(function(r){ return [r.unit, r.sample, r.point, r.n, r.other]; });
+  var blob=xlsxBlob('Phan loai Unit', ['Unit','Tên mẫu','Điểm lấy mẫu','Số kết quả','Tên khác của điểm mẫu'], rows, [36,48,22,11,50]);
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Phan loai Unit '+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.xlsx'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  toast('Đã tải file Excel — sửa cột Unit (trống = Chưa phân loại) rồi bấm “📥 Nhập từ Excel”');
+};
+$('#unFile').addEventListener('change', async function(e){
+  var f=e.target.files[0]; e.target.value=''; if (!f) return;
+  try {
+    var data=await readXlsx(await f.arrayBuffer()), fd=function(v){ return KQPT.fold(String(v==null?'':v)).replace(/\s+/g,' ').trim(); }, hi=-1, cu=-1, cs=-1;
+    for (var i=0;i<Math.min(15,data.length);i++){ var r=(data[i]||[]).map(fd); var a=r.indexOf('unit'), b=r.findIndex(function(h){ return /^ten mau/.test(h||''); }); if (b<0) b=r.findIndex(function(h){ return /^diem/.test(h||''); }); if (a>=0 && b>=0){ hi=i; cu=a; cs=b; break; } }
+    if (hi<0) throw new Error('Không thấy dòng tiêu đề có cột “Unit” và “Tên mẫu”');
+    var items=[], seen={}, conflict=[];
+    data.slice(hi+1).forEach(function(r){ r=r||[]; var u=String(r[cu]==null?'':r[cu]).trim(), m=String(r[cs]==null?'':r[cs]).trim(); if (!u || !m) return;
+      var k=ukey(m); if (seen[k] && seen[k]!==u) conflict.push(m+': '+seen[k]+' / '+u); seen[k]=u; items.push({unit:u, sample:m}); });
+    if (!items.length) throw new Error('File không có dòng nào đủ Unit + Tên mẫu');
+    // so sánh với phân loại hiện tại theo từng điểm mẫu trên web
+    var map={}, changes=[], nNo=0; items.forEach(function(it){ map[ukey(it.sample)]=it.unit; });
+    S.samples.forEach(function(s){ var names=Object.keys(s.names||{}).concat([s.label]), nu=''; for (var k=0;k<names.length;k++){ if (map[ukey(names[k])]){ nu=map[ukey(names[k])]; break; } }
+      var ou=s.unit===NO_UNIT?'':(s.unit||''); if (!nu) nNo++; if (nu!==ou) changes.push(s.label+': '+(ou||NO_UNIT)+' → '+(nu||NO_UNIT)); });
+    var nu=Object.keys(items.reduce(function(o,it){ o[it.unit]=1; return o; },{})).length;
+    var msg='File “'+f.name+'”: '+items.length+' dòng, '+nu+' unit.\n'+changes.length+' điểm mẫu đổi unit'+(changes.length?' (vd '+changes.slice(0,3).join('; ')+')':'')+'.\nSau khi nhập: '+nNo+' điểm mẫu “Chưa phân loại”.'+(conflict.length?'\n⚠ '+conflict.length+' tên mẫu có 2 unit khác nhau — lấy dòng sau, vd '+conflict[0]:'')+'\n\nThay toàn bộ bảng phân loại unit trên web bằng file này?';
+    if (!confirm(msg)) return;
+    var res=await fetch('/api/ketqua/units',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({items:items, source:f.name, changes:changes})});
+    var j={}; try{ j=await res.json(); }catch(_){}
+    if (!res.ok) throw new Error(j.error||('Lỗi '+res.status));
+    setUnitDoc(j.units,'web'); rebuild(); openUnits(); toast('Đã cập nhật phân loại unit: '+items.length+' điểm mẫu, '+nu+' unit');
+  } catch(err){ alert('Không nhập được: '+err.message); }
+});
 /* ---------------- giới hạn min/max (người dùng yêu cầu 05/12/2026) ---------------- */
 var SP = {edit:{}, focus:null};
 function spNum(v){ if (v==null) return null; if (typeof v==='number') return isFinite(v)?v:null; v=String(v).trim().replace(/\s/g,''); if (!v) return null; if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(v)) v=v.replace(/\./g,''); v=v.replace(',', '.'); return /^-?\d*\.?\d+(e-?\d+)?$/i.test(v) ? +v : NaN; }

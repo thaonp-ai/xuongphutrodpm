@@ -543,7 +543,8 @@ async function api(req, env, url) {
     const del = (await env.NHANSU.get("kq:del")) || "{}";
     const pdfs = (await env.NHANSU.get("kq:pdfidx")) || "{}";
     const specs = (await env.NHANSU.get("kq:spec")) || "{}";
-    return new Response('{"batches":[' + vals.filter(Boolean).join(",") + '],"paths":' + paths + ',"deleted":' + del + ',"pdfs":' + pdfs + ',"specs":' + specs + "}", {
+    const units = (await env.NHANSU.get("kq:unit")) || "null";
+    return new Response('{"batches":[' + vals.filter(Boolean).join(",") + '],"paths":' + paths + ',"deleted":' + del + ',"pdfs":' + pdfs + ',"specs":' + specs + ',"units":' + units + "}", {
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
     });
   }
@@ -576,6 +577,22 @@ async function api(req, env, url) {
   // PUT /api/ketqua/pdf?id=…&name=… (thân = file PDF, ≤10MB; admin hoặc kq) → KV "kq:pdf:<id>" (metadata {file,size,at,by})
   //   + danh mục KV "kq:pdfidx" {id:{file,size,at}} (GET /api/ketqua trả về "pdfs").
   // GET /api/ketqua/pdf?id=… (mọi tài khoản đã đăng nhập) → mở PDF ngay trên trình duyệt.
+  // PUT /api/ketqua/units {items:[{unit,sample}], source} — CHỈ admin (người dùng yêu cầu 06/12/2026): phân loại unit ↔ điểm mẫu
+  // nhập từ Excel trên web → KV "kq:unit" (thay toàn bộ; đè web/data/unit.json). Ghi lịch sử kq.unit.
+  if (p === "/api/ketqua/units" && m === "PUT") {
+    if (!env.NHANSU) return json(NEED_KV, 503);
+    const me = await sessionInfo(req, env);
+    if (!me || me.role !== "admin") return json({ error: "Chỉ quản trị viên được sửa phân loại unit" }, 403);
+    let b = {}; try { b = await req.json(); } catch (e) { return json({ error: "Dữ liệu không hợp lệ" }, 400); }
+    const items = (Array.isArray(b.items) ? b.items : []).map((x) => ({ unit: String((x && x.unit) || "").trim().slice(0, 120), sample: String((x && x.sample) || "").trim().slice(0, 200) }))
+      .filter((x) => x.unit && x.sample).slice(0, 5000);
+    if (!items.length) return json({ error: "File không có dòng nào đủ Unit + Tên mẫu" }, 400);
+    const doc = { updatedAt: new Date().toISOString(), by: me.user, source: String(b.source || "").slice(0, 200), items };
+    await env.NHANSU.put("kq:unit", JSON.stringify(doc));
+    const nu = new Set(items.map((x) => x.unit)).size;
+    await addLog(env, me, "kq.unit", { n: items.length, note: "Nhập phân loại unit: " + items.length + " điểm mẫu, " + nu + " unit" + (doc.source ? " (" + doc.source + ")" : "") }, { files: (b.changes || []).slice(0, 400).map(String) });
+    return json({ ok: true, units: doc });
+  }
   // PUT /api/ketqua/spec {set:{"<điểm mẫu>|<chỉ tiêu>":{min,max,label,comp}}, del:[khóa]} — CHỈ admin (người dùng yêu cầu 05/12/2026):
   // quản trị viên chỉnh giới hạn min/max của từng chỉ tiêu (đè giá trị mong muốn đọc từ phiếu) → KV "kq:spec".
   if (p === "/api/ketqua/spec" && m === "PUT") {
