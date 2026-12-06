@@ -581,7 +581,7 @@ async function savePdfs(list, manual, newIds){
 async function upload(files, manual){
   if (!document.body.classList.contains('is-admin')){ toast('Cần đăng nhập (quản trị viên hoặc tài khoản được cấp quyền nạp phiếu)'); return; }
   var list = files.filter(function(f){ return KQPT.isReportName(f.name); });
-  var todo = list.filter(function(f){ var k = S.known[KQPT.docId(f.name)]; return !k || k.m !== f.lastModified || k.s !== f.size || k.v !== PARSER_VERSION; });
+  var todo = list.filter(function(f){ var k = S.known[KQPT.docId(f.name)]; return !k || k.m !== f.lastModified || k.s !== f.size || k.v !== PARSER_VERSION || !k.n; }); // phiếu đã nạp nhưng chưa đọc được dòng nào → đọc lại (06/12/2026)
   // ghi đường dẫn từng phiếu (bỏ tên thư mục gốc đã chọn) để bấm tên phiếu mở được file trên OneDrive
   var np = {}, nNew = 0;
   list.forEach(function(f){ var id=KQPT.docId(f.name), rp=pathFor(f, S.paths[id]); if (rp && S.paths[id]!==rp){ np[id]=rp; nNew++; } });

@@ -177,7 +177,42 @@ var KQPT = (function () {
       });
     });
     delete out._prev;
+    if (!out.rows.length) parseChemForm(pages, out);
     return out;
+  }
+  // Phiếu "KIỂM TRA CHẤT LƯỢNG HÓA CHẤT NHẬP" (vd NaOCl-06.12.2026-K4-L1, nạp tay 06/12/2026): 1 bảng
+  // TT | Tên chỉ tiêu | Phương pháp thử | Đơn vị | Yêu cầu kỹ thuật | Kết quả phân tích | Ghi chú; thông tin mẫu ở đầu phiếu.
+  // Điểm mẫu = "<hóa chất> tại <vị trí>" (Xe bồn → "… tại bồn xe", trùng tên điểm mẫu trên phiếu Uti để chung 1 biểu đồ).
+  function parseChemForm(pages, out) {
+    pages.forEach(function (items) {
+      items = items.filter(function (i) { return norm(i.s); });
+      if (!items.some(function (i) { return /kiem tra chat luong hoa chat/.test(fold(i.s)); })) return;
+      var lbl = function (re) {
+        var L = items.find(function (i) { return re.test(fold(i.s)); });
+        if (!L) return '';
+        var v = items.filter(function (i) { return Math.abs(i.y - L.y) < 4 && i.x > L.x + (L.w || 0) + 2; }).sort(function (a, b) { return a.x - b.x; })[0];
+        return v ? norm(v.s) : '';
+      };
+      var chem = lbl(/ten hoa chat/), loc = lbl(/vi tri lay mau/), d = lbl(/ngay lay mau/), time = lbl(/^gio lay mau/);
+      var m = d.match(/(\d{1,2})\/(\d{1,2})\/(20\d\d)/); if (m) out.date = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+      var name = chem ? chem + (loc ? ' tại ' + (/xe\s*bon|bon\s*xe/.test(fold(loc)) ? 'bồn xe' : loc) : '') : (loc || 'Hóa chất nhập');
+      var H = [['comp', /^ten chi tieu/], ['method', /^phuong phap/], ['unit', /^don vi/], ['spec', /^yeu cau/], ['result', /^ket qua/], ['note', /^ghi chu/]];
+      var cols = [], headY = null;
+      H.forEach(function (h) { var it = items.find(function (i) { return h[1].test(fold(i.s)); }); if (it) { cols.push({ k: h[0], x: it.x }); if (headY == null || it.y < headY) headY = it.y; } });
+      if (!cols.length || headY == null) return;
+      cols.sort(function (a, b) { return a.x - b.x; });
+      var concl = items.find(function (i) { return /^ket luan/.test(fold(i.s)); }), botY = concl ? concl.y + 4 : 0;
+      var body = items.filter(function (i) { return i.y < headY - 8 && i.y > botY; });
+      var tt = body.filter(function (i) { return /^\d{1,2}$/.test(norm(i.s)) && i.x < cols[0].x; });
+      tt.forEach(function (t) {
+        var r = { point: 'Hóa chất nhập', name: name, time: time };
+        body.filter(function (i) { return Math.abs(i.y - t.y) < 4 && i !== t; }).sort(function (a, b) { return a.x - b.x; }).forEach(function (i) {
+          var c = null; cols.forEach(function (cc) { if (cc.x <= i.x + 8) c = cc; }); if (!c) return;
+          r[c.k] = norm(((r[c.k] || '') + ' ' + i.s));
+        });
+        if (r.comp && r.result) out.rows.push({ point: r.point, name: r.name, comp: r.comp, unit: r.unit || '', spec: r.spec || '', result: r.result, time: r.time || '', note: r.note || '' });
+      });
+    });
   }
 
   // ----- chuẩn hoá -----
@@ -214,6 +249,8 @@ var KQPT = (function () {
     s = norm(s); if (!s) return null;
     var m = s.replace(/,/g, '.').match(/(-?\d+(?:\.\d+)?)\s*[÷\-–~]\s*(-?\d+(?:\.\d+)?)/);
     if (m) return { min: +m[1], max: +m[2], raw: s };
+    var pm = s.replace(/,/g, '.').match(/(-?\d+(?:\.\d+)?)\s*(?:±|\+\/-)\s*(\d+(?:\.\d+)?)/); // "10 ± 2" → 8 ÷ 12
+    if (pm) return { min: +(+pm[1] - +pm[2]).toFixed(6), max: +(+pm[1] + +pm[2]).toFixed(6), raw: s };
     var n = num(s); if (n === null || /~/.test(s)) return null;
     if (/^[≥>]/.test(s)) return { min: n, max: null, raw: s };
     return { min: null, max: n, raw: s };
