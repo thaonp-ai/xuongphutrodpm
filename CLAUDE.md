@@ -5,7 +5,7 @@ Web tĩnh bảng tin an toàn hàng tuần Xưởng Phụ Trợ. Tên Worker / �
 ## Khi người dùng nhắn “cập nhật” (người dùng yêu cầu 17/11/2026)
 Người dùng sửa Excel/CSV trong thư mục OneDrive rồi nhắn; Claude tự làm hết, không hỏi lại:
 1. `device_request_folder_access` thư mục `C:\Users\Admin\OneDrive - PVFCCo\App Xuong Phu tro\Xuong Phu tro` (nếu chưa có), `device_list_dir` xem file nào mới sửa.
-2. **Bảng tin** (thư mục `Bang tin an toan hang tuan`): stage `Bang tin an toan hang tuan.xlsx` → chép đè `web/data/bangtin.xlsx` → kiểm tra web hiển thị tuần mới → commit “Cập nhật dữ liệu Tuần NN/YYYY”.
+2. **Bảng tin** (thư mục `Bang tin an toan hang tuan`): stage `Bang tin an toan hang tuan.xlsx` → chép đè `web/data/bangtin.xlsx` → ghi `web/data/bangtin-meta.json` {"updatedAt": thời điểm hiện tại ISO} (BẮT BUỘC, để bản file thắng bản nạp/sửa trên web cũ hơn) → kiểm tra web hiển thị tuần mới → commit “Cập nhật dữ liệu Tuần NN/YYYY”.
 3. **Nhân sự** (thư mục `Dashboard`): stage file .csv/.xlsx mới nhất → `python3 -I tools/nhansu_to_json.py <file>` (ghi `web/data/nhansu.json`, updatedAt = bây giờ) → đọc CẢNH BÁO in ra → kiểm tra tab Nhân sự → commit “Cập nhật dữ liệu nhân sự”.
 4. Push `main` (Cloudflare tự triển khai ~1 phút), báo người dùng tóm tắt thay đổi (tuần mới / số người thêm-bớt-sửa). Chỉ cập nhật phần người dùng nhắc; nhắc chung chung thì kiểm tra cả hai theo ngày sửa file.
 
@@ -14,6 +14,12 @@ Người dùng sửa Excel/CSV trong thư mục OneDrive rồi nhắn; Claude t�
 - Thư mục gốc trên máy người dùng: `C:\Users\Admin\OneDrive - PVFCCo\App Xuong Phu tro\Xuong Phu tro\` gồm `Bang tin an toan hang tuan\` và `Dashboard\` (cần device_request_folder_access thư mục này).
 - Stage file đó (device_stage_files), chép vào `web/data/bangtin.xlsx`, kiểm tra web đọc được (python3 -m http.server trong `web/` + google-chrome headless `--screenshot`), commit thẳng vào `main` với thông điệp “Cập nhật dữ liệu Tuần NN/YYYY”.
 - Không sửa nội dung Excel của người dùng khi chỉ cập nhật dữ liệu. Khi người dùng nhờ sửa chính tả (22/11/2026): sửa thẳng `xl/sharedStrings.xml` trong file .xlsx (giữ nguyên ảnh/định dạng, giữ thứ tự zip), rồi ghi lại vào thư mục OneDrive bằng device_commit_files (expectedMtimeMs) và chép vào web/data/bangtin.xlsx.
+
+## Sửa bảng tin trên web & nạp file Excel (người dùng yêu cầu 13/12/2026, CHỈ admin)
+- Nút *✏️ Chỉnh sửa* (`#btnBtEdit`, `.xa-adm`, ẩn ở tab khác) → hộp `#ovBtEd`: chọn tuần, *➕ Thêm tuần mới* (gợi ý chép quy định + tồn đọng tuần trước), sửa 9 ô số liệu và 5 danh sách (Quy định, Tồn đọng + hành động, Giải pháp, Biểu dương, Công việc tuần tới: thêm/xóa/đổi thứ tự), *🗑 Xóa tuần* (ẩn), *↩ Bỏ sửa trên web*, *📥 Nạp file Excel*, *⬇ Tải file Excel đang dùng*.
+- Lưu: `PUT /api/bangtin/edit {key:"YYYYWW", week:{y,w,gp…cho,msg,deleted,rules/issues/sols/praise/next:[{t,a,src}]}}` hoặc `{undo:key}` → KV `bt:edit` {weeks:{key:{…,savedAt,by}}}; lịch sử `bt.edit`. `src` = vị trí (1-based) mục gốc trong file Excel của tuần đó → giữ ảnh của mục gốc (mục mới không có ảnh).
+- Nạp Excel: trình duyệt kiểm tra file đọc được (parseXlsx + buildModel) → `PUT /api/bangtin/xlsx?name=` (thân = file, ≤20 MB) → KV `bt:xlsx` + `bt:meta` {at,by,file,size}; lịch sử `bt.upload`. `GET /api/bangtin/meta` → {xlsx, edit}; `GET /api/bangtin/xlsx`.
+- Chọn nguồn (init trong index.html): `bt:meta.at` > `web/data/bangtin-meta.json.updatedAt` → dùng file nạp trên web, ngược lại dùng web/data/bangtin.xlsx; mốc của nguồn đang dùng = `BT.srcAt`. `applyEdits()` (trong loadBuffer khi hosted) chỉ áp tuần sửa có `savedAt > BT.srcAt` → nạp/cập nhật Excel mới hơn thì Excel thắng. File Excel KHÔNG bị ghi lại khi sửa trên web.
 
 ## Cấu trúc Excel (file gốc, 1 sheet, mỗi tuần một khối dòng)
 - Dòng 2–3 là tiêu đề (gộp ô): Tuần | GPLV (Số GPLV, Số GPLV không tuân thủ) | ĐNTĐ chủ trì | ĐNTĐ liên quan (từ Tuần 46) | Sự cố | Nearmiss | Số thẻ STOP (an toàn, KAT khắc phục ngay, KAT chờ khắc phục) | Quy định an toàn | Tồn đọng | Hành động khắc phục | Giải pháp và đề xuất | Biểu dương | Các công việc lưu ý tuần tới.

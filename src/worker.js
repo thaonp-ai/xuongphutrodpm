@@ -577,6 +577,61 @@ async function api(req, env, url) {
   // PUT /api/ketqua/pdf?id=…&name=… (thân = file PDF, ≤10MB; admin hoặc kq) → KV "kq:pdf:<id>" (metadata {file,size,at,by})
   //   + danh mục KV "kq:pdfidx" {id:{file,size,at}} (GET /api/ketqua trả về "pdfs").
   // GET /api/ketqua/pdf?id=… (mọi tài khoản đã đăng nhập) → mở PDF ngay trên trình duyệt.
+  // ===== Bảng tin an toàn chỉnh sửa trên web (người dùng yêu cầu 13/12/2026, CHỈ admin) =====
+  // KV "bt:xlsx" = file Excel bảng tin nạp lên web (thắng web/data/bangtin.xlsx nếu mới hơn data/bangtin-meta.json),
+  // "bt:meta" = {at,by,file,size}; "bt:edit" = {weeks:{"YYYYWW":{...tuần sửa trên web, at, by}}} áp lên dữ liệu Excel nếu mới hơn file.
+  if (p === "/api/bangtin/meta" && m === "GET") {
+    if (!env.NHANSU) return json({ xlsx: null, edit: null });
+    if (!(await sessionInfo(req, env, true))) return json(NEED_LOGIN, 401);
+    const [x, e] = await Promise.all([env.NHANSU.get("bt:meta", "json"), env.NHANSU.get("bt:edit", "json")]);
+    return json({ xlsx: x || null, edit: e || null });
+  }
+  if (p === "/api/bangtin/xlsx" && m === "GET") {
+    if (!env.NHANSU) return json(NEED_KV, 503);
+    if (!(await sessionInfo(req, env, true))) return json(NEED_LOGIN, 401);
+    const v = await env.NHANSU.get("bt:xlsx", "arrayBuffer");
+    if (!v) return json({ error: "Chưa có file nạp trên web" }, 404);
+    return new Response(v, { headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "cache-control": "private, no-store" } });
+  }
+  if (p === "/api/bangtin/xlsx" && m === "PUT") {
+    if (!env.NHANSU) return json(NEED_KV, 503);
+    const me = await sessionInfo(req, env);
+    if (!me || me.role !== "admin") return json({ error: "Chỉ quản trị viên được cập nhật bảng tin" }, 403);
+    const buf = await req.arrayBuffer();
+    if (buf.byteLength < 100 || buf.byteLength > 20 * 1024 * 1024) return json({ error: "File phải là .xlsx, tối đa 20 MB" }, 400);
+    const u8 = new Uint8Array(buf, 0, 4);
+    if (u8[0] !== 0x50 || u8[1] !== 0x4b) return json({ error: "File không phải Excel .xlsx" }, 400);
+    const file = (url.searchParams.get("name") || "bangtin.xlsx").slice(0, 200);
+    const meta = { at: new Date().toISOString(), by: me.user, file, size: buf.byteLength };
+    await env.NHANSU.put("bt:xlsx", buf);
+    await env.NHANSU.put("bt:meta", JSON.stringify(meta));
+    await addLog(env, me, "bt.upload", { n: 1, note: "Nạp file bảng tin: " + file + (url.searchParams.get("weeks") ? " (" + url.searchParams.get("weeks").slice(0, 80) + ")" : "") });
+    return json({ ok: true, meta });
+  }
+  if (p === "/api/bangtin/edit" && m === "PUT") {
+    if (!env.NHANSU) return json(NEED_KV, 503);
+    const me = await sessionInfo(req, env);
+    if (!me || me.role !== "admin") return json({ error: "Chỉ quản trị viên được sửa bảng tin" }, 403);
+    let b = {}; try { b = await req.json(); } catch (e) { return json({ error: "Dữ liệu không hợp lệ" }, 400); }
+    const doc = (await env.NHANSU.get("bt:edit", "json")) || { weeks: {} };
+    const at = new Date().toISOString(); let note = "";
+    if (b.week && /^\d{6}$/.test(String(b.key))) {
+      const w = b.week, L = (a, f) => (Array.isArray(a) ? a.slice(0, 60).map(f) : []);
+      const s = (v, n) => String(v == null ? "" : v).slice(0, n || 3000), n = (v) => Math.max(0, Math.min(1e7, Math.round(+v || 0)));
+      doc.weeks[b.key] = { y: n(w.y), w: n(w.w), gp: n(w.gp), gpk: n(w.gpk), dct: n(w.dct), dlq: n(w.dlq), sc: n(w.sc), nm: n(w.nm), at: n(w.at), kpn: n(w.kpn), cho: n(w.cho),
+        msg: s(w.msg), deleted: !!w.deleted,
+        rules: L(w.rules, (x) => ({ t: s(x.t), src: +x.src || 0 })), issues: L(w.issues, (x) => ({ t: s(x.t), a: s(x.a), src: +x.src || 0 })),
+        sols: L(w.sols, (x) => ({ t: s(x.t), src: +x.src || 0 })), praise: L(w.praise, (x) => ({ t: s(x.t), src: +x.src || 0 })), next: L(w.next, (x) => ({ t: s(x.t), src: +x.src || 0 })),
+        savedAt: at, by: me.user };
+      note = (w.deleted ? "Xóa" : "Sửa") + " Tuần " + doc.weeks[b.key].w + "/" + doc.weeks[b.key].y + " trên web";
+    } else if (b.undo && doc.weeks[b.undo]) { note = "Bỏ chỉnh sửa trên web của Tuần " + doc.weeks[b.undo].w + "/" + doc.weeks[b.undo].y; delete doc.weeks[b.undo]; }
+    else return json({ error: "Thiếu dữ liệu" }, 400);
+    doc.at = at;
+    if (JSON.stringify(doc).length > 4e6) return json({ error: "Dữ liệu chỉnh sửa quá lớn" }, 413);
+    await env.NHANSU.put("bt:edit", JSON.stringify(doc));
+    await addLog(env, me, "bt.edit", { n: 1, note }, { files: (b.changes || []).slice(0, 200).map(String) });
+    return json({ ok: true, edit: doc });
+  }
   // PUT /api/ketqua/units {items:[{unit,sample}], source} — CHỈ admin (người dùng yêu cầu 06/12/2026): phân loại unit ↔ điểm mẫu
   // nhập từ Excel trên web → KV "kq:unit" (thay toàn bộ; đè web/data/unit.json). Ghi lịch sử kq.unit.
   if (p === "/api/ketqua/units" && m === "PUT") {

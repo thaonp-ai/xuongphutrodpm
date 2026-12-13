@@ -178,7 +178,7 @@ html.hosted .tabsw{display:inline-flex}
 body.tab-hr{overflow:hidden}
 /* tab Nhân sự không có thanh cuộn ngoài: bù bề rộng thanh cuộn để header không xê dịch */
 body.tab-hr .toolbar{padding-right:var(--sbw,0px)}
-body.tab-hr .wrap,body.tab-hr .toolbar .status,body.tab-hr #selWeek,body.tab-hr #btnPrint,body.tab-hr #btnOpen,body.tab-hr #btnReconnect,body.tab-hr #btnReload,body.tab-hr #autoWrap,body.tab-hr .drop-hint{display:none!important}
+body.tab-hr .wrap,body.tab-hr .toolbar .status,body.tab-hr #selWeek,body.tab-hr #btnPrint,body.tab-hr #btnBtEdit,body.tab-hr #btnOpen,body.tab-hr #btnReconnect,body.tab-hr #btnReload,body.tab-hr #autoWrap,body.tab-hr .drop-hint{display:none!important}
 /* ---------- đăng nhập quản trị dùng chung (chỉ trên web) ---------- */
 #authBox{position:relative;display:none}
 html.hosted #authBox{display:block}
@@ -224,6 +224,24 @@ html:not(.is-admin) .xa-adm{display:none!important}
 .xa-files div{break-inside:avoid;padding:1px 0}
 .xa-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .xa-bar select{padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;font:inherit;font-size:13px}
+#ovBtEd .xa-dlg.wide{width:min(1100px,100%)}
+.be-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
+.be-nums label{font-size:12px;color:#4b5563;display:flex;flex-direction:column;gap:3px;margin:0}
+.be-nums input{padding:7px 9px;border:1px solid #d1d5db;border-radius:8px;font:inherit;font-size:14px;font-weight:600;text-align:right}
+.be-sec{margin:12px 0 4px;border:1px solid #D4E7E7;border-radius:10px;overflow:hidden}
+.be-sec>h4{margin:0;padding:8px 12px;background:#F1F8F8;color:var(--teal-dd);font-size:13.5px;display:flex;align-items:center;gap:8px}
+.be-sec>h4 span{font-weight:400;color:#6b7280;font-size:12px}
+.be-it{display:flex;gap:6px;padding:7px 10px;border-top:1px solid #eef0f3;align-items:flex-start}
+.be-it .no{width:20px;color:#9ca3af;font-size:12px;padding-top:7px;text-align:right}
+.be-it textarea{flex:1;min-height:38px;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;font:inherit;font-size:13px;resize:vertical;line-height:1.4}
+.be-it .tb{display:flex;flex-direction:column;gap:3px}
+.be-it .tb button{border:1px solid #e5e7eb;background:#fff;border-radius:6px;font-size:11px;cursor:pointer;padding:2px 6px}
+.be-it .tb button.del{color:#c23131}
+.be-it .img{font-size:11px;color:#2F6F70;white-space:nowrap;padding-top:8px}
+.be-add{margin:6px 10px 9px;border:1px dashed #9cc9c9;background:#fff;color:#2F6F70;border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.be-note{font-size:12.5px;color:#6b7280;margin:2px 0 6px}
+.be-warn{background:#FFF7E8;border:1px solid #F5D6A0;color:#8a5a00;border-radius:8px;padding:7px 10px;font-size:12.5px;margin:6px 0}
+.xa-act .sp{flex:1}
 .xa-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
 .xa-ov.show{display:flex}
 /* Màn hình đăng nhập: ảnh Nhà máy Đạm Phú Mỹ + lời chào (người dùng yêu cầu 05/12/2026) */
@@ -312,6 +330,7 @@ html:not(.is-admin) .xa-adm{display:none!important}
     <button class="btn" id="btnReload" hidden title="Đọc lại file Excel ngay">⟳ Tải lại</button>
     <label class="switch" id="autoWrap" hidden><input type="checkbox" id="chkAuto" checked> Tự động cập nhật</label>
     <select class="btn" id="selWeek" hidden title="Chọn tuần"></select>
+    <button class="btn xa-adm" id="btnBtEdit" title="Quản trị viên: sửa số liệu, nội dung từng tuần, thêm tuần mới hoặc nạp file Excel bảng tin">✏️ Chỉnh sửa</button>
     <button class="btn primary" id="btnPrint">🖨 Xuất PDF</button>
     <div id="authBox"><button class="btn" id="btnAuth" title="Đăng nhập quản trị để chỉnh sửa dữ liệu trên web">🔒 Đăng nhập</button>
       <div class="xa-menu" id="authMenu"><div class="who">Đăng nhập: <b id="authWho"></b><div id="authRole"></div></div><button id="btnUsers" class="xa-adm">👥 Quản lý tài khoản</button><button id="btnStats" class="xa-adm">📈 Thống kê truy cập</button><button id="btnLog">📜 Lịch sử tải lên</button><button id="btnChangePw">🔑 Đổi mật khẩu</button><button id="btnLogout">↪ Đăng xuất</button></div></div>
@@ -355,6 +374,11 @@ html:not(.is-admin) .xa-adm{display:none!important}
 <div class="xa-bar"><select id="stMonth"></select><span id="stSum" style="font-size:12.5px;color:#6b7280"></span><span style="flex:1"></span><button class="xa-sm" id="stXlsx" title="Tải file Excel gồm bảng tổng hợp theo ngày, theo tài khoản, chi tiết từng lần vào và biểu đồ">⬇ Xuất Excel (có biểu đồ)</button><button class="xa-sm" id="stReload">⟳ Tải lại</button></div>
 <div class="xa-body"><table class="xa-tbl" id="stTbl"></table></div>
 <div class="xa-act"><button type="button" data-xclose>Đóng</button></div></div></div>
+<div class="xa-ov" id="ovBtEd"><div class="xa-dlg wide"><h3>✏️ Chỉnh sửa bảng tin an toàn</h3>
+<div class="xa-bar"><select id="beWeek"></select><button class="xa-sm" id="beNew">➕ Thêm tuần mới</button><span style="flex:1"></span><label class="xa-sm" style="cursor:pointer">📥 Nạp file Excel<input type="file" id="beFile" accept=".xlsx" hidden></label><button class="xa-sm" id="beDl">⬇ Tải file Excel đang dùng</button></div>
+<div class="be-note" id="beSrc"></div>
+<div class="xa-body" id="beBody"></div>
+<div class="xa-act"><button type="button" id="beUndo" class="del" hidden title="Bỏ các sửa đổi trên web của tuần này, quay về nội dung trong file Excel">↩ Bỏ sửa trên web</button><button type="button" id="beDel" title="Ẩn tuần này khỏi bảng tin">🗑 Xóa tuần</button><span class="sp"></span><button type="button" data-xclose>Hủy</button><button type="button" class="pri" id="beSave">💾 Lưu</button></div></div></div>
 <div class="xa-toast" id="xaToast"></div>
 
 <script>
@@ -758,7 +782,8 @@ const IDB={db:null,
 
 async function loadBuffer(buf,name,{save=true,silent=false}={}){
   try{
-    const sheets=await parseXlsx(buf);const model=buildModel(sheets);
+    if(HOSTED)BT.raw=buf.slice(0);
+    const sheets=await parseXlsx(buf);const model=HOSTED?applyEdits(buildModel(sheets)):buildModel(sheets);
     blobUrls.forEach(u=>{});  // keep previous until replaced
     const prevLatest=MODEL&&MODEL.weeks.length?MODEL.weeks[MODEL.weeks.length-1].key:null;
     MODEL=model;fileName=name||fileName;
@@ -1155,7 +1180,7 @@ $("stMonth").onchange=()=>openStats($("stMonth").value);$("stReload").onclick=()
 $("btnStats").onclick=()=>openStats();
 $("stXlsx").onclick=()=>{if(!STATS||!$("stTbl")._rows){alert("Chưa có dữ liệu thống kê.");return;}try{const b=statsWorkbook(),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Thong ke truy cap "+STATS.month+".xlsx";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}catch(e){alert("Không tạo được file Excel: "+e.message);}};
 // Lịch sử: các gói của cùng 1 lần nạp (cùng mã "up") gộp thành 1 dòng
-const ACTS={"kq.upload":["🧪 Nạp phiếu Kết quả phân tích",""],"kq.reset":["🧪 Xóa toàn bộ phiếu đã nạp","rd"],"nhansu.save":["👥 Lưu dữ liệu Nhân sự","nv"],"nhansu.restore":["👥 Khôi phục Nhân sự từ file","nv"],"user.create":["➕ Tạo tài khoản","or"],"user.update":["✏️ Sửa tài khoản","or"],"user.delete":["🗑 Xóa tài khoản","rd"],"user.import":["📥 Nhập tài khoản từ Excel","or"],"kq.delete":["🗑 Xóa phiếu khỏi web","rd"],"kq.spec":["📏 Chỉnh giới hạn min/max","nv"],"kq.unit":["🏷 Phân loại unit","nv"]};
+const ACTS={"kq.upload":["🧪 Nạp phiếu Kết quả phân tích",""],"kq.reset":["🧪 Xóa toàn bộ phiếu đã nạp","rd"],"nhansu.save":["👥 Lưu dữ liệu Nhân sự","nv"],"nhansu.restore":["👥 Khôi phục Nhân sự từ file","nv"],"user.create":["➕ Tạo tài khoản","or"],"user.update":["✏️ Sửa tài khoản","or"],"user.delete":["🗑 Xóa tài khoản","rd"],"user.import":["📥 Nhập tài khoản từ Excel","or"],"kq.delete":["🗑 Xóa phiếu khỏi web","rd"],"kq.spec":["📏 Chỉnh giới hạn min/max","nv"],"kq.unit":["🏷 Phân loại unit","nv"],"bt.upload":["📥 Nạp file bảng tin","or"],"bt.edit":["✏️ Sửa bảng tin","or"]};
 let LOG=[],LOGALL=false;
 async function openLog(act,user){$("authMenu").classList.remove("show");xaOpen("ovLog");$("lgAct").value=act||"";$("lgUser").dataset.want=user||"";$("lgBody").innerHTML='<tr><td colspan="5" style="color:#6b7280;padding:16px">Đang tải…</td></tr>';
   try{const j=await xapi("/api/log");LOG=j.items||[];LOGALL=!!j.all;}catch(e){$("lgBody").innerHTML='<tr><td colspan="5" style="color:#c23131;padding:16px">'+xesc(e.message)+'</td></tr>';return;}
@@ -1169,7 +1194,7 @@ function groupLog(){const f=$("lgUser").value,a=$("lgAct").value,out=[],byUp={};
 function renderLog(){const rows=groupLog();const nUp=rows.filter(r=>r.act==="kq.upload").reduce((s,r)=>s+r.n,0);
   $("lgSum").textContent=rows.length+" mục"+(nUp?" · "+nUp.toLocaleString("vi-VN")+" phiếu đã nạp":"");
   $("lgBody").innerHTML=rows.length?rows.map((r,i)=>{const a=ACTS[r.act]||[r.act,""];
-    return '<tr><td style="white-space:nowrap">'+xdt(r.at)+'</td><td><b>'+xesc(r.user)+'</b>'+(r.name&&r.name!==r.user&&r.role!=="admin"?'<div style="font-size:11.5px;color:#6b7280">'+xesc(r.name)+'</div>':r.role==="admin"?'<div style="font-size:11.5px;color:#6b7280">Quản trị viên</div>':'')+'</td><td><span class="xa-tag '+a[1]+'">'+a[0]+'</span>'+(r.note?'<div style="font-size:12px;color:#4b5563;margin-top:3px">'+xesc(r.note)+'</div>':'')+'</td><td style="text-align:right">'+(r.n?r.n.toLocaleString("vi-VN"):"")+'</td><td>'+(r.act==="kq.upload"||r.act==="kq.delete"||r.act==="kq.spec"||r.act==="kq.unit"?'<button class="xa-sm" data-i="'+i+'">'+(r.act==="kq.spec"||r.act==="kq.unit"?"📄 Xem chi tiết":"📄 Xem tên phiếu")+'</button><div class="xa-files" id="lgf'+i+'" hidden></div>':'')+'</td></tr>';}).join("")
+    return '<tr><td style="white-space:nowrap">'+xdt(r.at)+'</td><td><b>'+xesc(r.user)+'</b>'+(r.name&&r.name!==r.user&&r.role!=="admin"?'<div style="font-size:11.5px;color:#6b7280">'+xesc(r.name)+'</div>':r.role==="admin"?'<div style="font-size:11.5px;color:#6b7280">Quản trị viên</div>':'')+'</td><td><span class="xa-tag '+a[1]+'">'+a[0]+'</span>'+(r.note?'<div style="font-size:12px;color:#4b5563;margin-top:3px">'+xesc(r.note)+'</div>':'')+'</td><td style="text-align:right">'+(r.n?r.n.toLocaleString("vi-VN"):"")+'</td><td>'+(r.act==="kq.upload"||r.act==="kq.delete"||r.act==="kq.spec"||r.act==="kq.unit"||r.act==="bt.edit"?'<button class="xa-sm" data-i="'+i+'">'+(r.act==="kq.spec"||r.act==="kq.unit"?"📄 Xem chi tiết":"📄 Xem tên phiếu")+'</button><div class="xa-files" id="lgf'+i+'" hidden></div>':'')+'</td></tr>';}).join("")
     :'<tr><td colspan="5" style="color:#6b7280;padding:16px">Chưa có hoạt động nào.</td></tr>';
   $("lgBody")._rows=rows;}
 $("lgUser").onchange=renderLog;$("lgAct").onchange=renderLog;$("lgReload").onclick=()=>openLog($("lgAct").value,$("lgUser").value);
@@ -1182,6 +1207,93 @@ document.querySelectorAll(".xframe").forEach(f=>f.addEventListener("load",()=>se
 document.addEventListener("visibilitychange",()=>{if(HOSTED&&document.visibilityState==="visible")refreshAuth();});
 if(HOSTED)refreshAuth();
 
+
+/* ===== Chỉnh sửa bảng tin trên web + nạp file Excel (người dùng yêu cầu 13/12/2026, CHỈ quản trị viên) =====
+   Nguồn Excel: web/data/bangtin.xlsx (mốc data/bangtin-meta.json, Claude cập nhật từ OneDrive) hoặc file nạp trên web (KV bt:xlsx, mốc bt:meta.at) — bản mới hơn thắng.
+   Sửa trên web: KV bt:edit.weeks["YYYYWW"] áp lên dữ liệu Excel khi savedAt mới hơn mốc file Excel đang dùng (nạp/cập nhật Excel sau đó thì Excel thắng). */
+const BT={srcAt:"",src:"file",fileMeta:null,kvMeta:null,edit:null,base:null};
+const BE_NUMS=[["gp","Số GPLV"],["gpk","GPLV không tuân thủ"],["dct","ĐNTĐ chủ trì"],["dlq","ĐNTĐ liên quan"],["sc","Sự cố"],["nm","Nearmiss"],["at","Thẻ an toàn"],["kpn","KAT khắc phục ngay"],["cho","KAT chờ khắc phục"]];
+const BE_LISTS=[["rules","Quy định an toàn"],["issues","Tồn đọng & hành động khắc phục"],["sols","Giải pháp và đề xuất"],["praise","Biểu dương"],["next","Các công việc lưu ý tuần tới"]];
+function applyEdits(M){
+  BT.base={};for(const[k]of BE_LISTS)BT.base[k]=M[k].slice();
+  const E=BT.edit&&BT.edit.weeks;if(!E)return M;
+  for(const key in E){const e=E[key];if(!e||!(e.savedAt>BT.srcAt))continue;const y=e.y,w=e.w,K=y*100+w;
+    for(const[k]of BE_LISTS){const base=M[k].filter(i=>i.w===w&&(i.y==null||i.y===y));M[k]=M[k].filter(i=>!(i.w===w&&(i.y==null||i.y===y)));
+      if(!e.deleted)(e[k]||[]).forEach((x,j)=>{const o=base[x.src-1];M[k].push({_row:1e6+j,y,w,t:x.t||"",a:x.a||"",n:"",u:"",images:o?o.images:[],after:o?o.after:undefined,_ed:1});});}
+    let wk=M.weeks.find(x=>x.key===K);
+    if(e.deleted){M.weeks=M.weeks.filter(x=>x.key!==K);continue;}
+    if(!wk){const mon=isoMonday(y,w),sun=new Date(mon.getTime()+6*864e5);wk={y,w,key:K,from:mon,to:sun,upd:sun,msg:""};M.weeks.push(wk);}
+    for(const[k]of BE_NUMS)wk[k]=+e[k]||0;wk.msg=e.msg||"";wk._edited={at:e.savedAt,by:e.by};}
+  M.weeks.sort((a,b)=>a.key-b.key);return M;
+}
+function beWeekObj(key){return MODEL&&MODEL.weeks.find(x=>x.key===key);}
+let BE=null;
+function beSrcOf(base,i){let j=base.indexOf(i);if(j<0&&((i.images&&i.images.length)||(i.after&&i.after.length)))j=base.findIndex(b=>b.images===i.images&&b.after===i.after);return j+1;}
+function beOpen(key){
+  if(!MODEL){xaToast("Chưa có dữ liệu bảng tin");return;}
+  const sel=$("beWeek");sel.innerHTML=MODEL.weeks.slice().reverse().map(x=>`<option value="${x.key}">Tuần ${x.w}/${x.y}${x._edited?" ✎":""}</option>`).join("");
+  beLoad(key||CUR);xaOpen("ovBtEd");
+}
+function beLoad(key,fresh){
+  const wk=fresh||beWeekObj(+key);if(!wk)return;$("beWeek").value=wk.key;
+  const L={};for(const[k]of BE_LISTS){const base=(BT.base?BT.base[k]:MODEL[k]).filter(i=>i.w===wk.w&&(i.y==null||i.y===wk.y));
+    L[k]=fresh?[]:MODEL[k].filter(i=>i.w===wk.w&&(i.y==null||i.y===wk.y)).map(i=>({t:i.t||"",a:i.a||"",src:beSrcOf(base,i),img:(i.images||[]).length+((i.after||[]).length)}));}
+  BE={y:wk.y,w:wk.w,key:wk.key,isNew:!!fresh,nums:{},msg:wk.msg||"",lists:L};for(const[k]of BE_NUMS)BE.nums[k]=wk[k]||0;
+  const ed=BT.edit&&BT.edit.weeks&&BT.edit.weeks[wk.key];$("beUndo").hidden=!(ed&&ed.savedAt>BT.srcAt);$("beDel").hidden=!!fresh;
+  beRender();
+}
+function beRender(){
+  const b=BE,src=BT.src==="web"?`file nạp trên web “${xesc(BT.kvMeta.file)}” (${xesc(BT.kvMeta.by)}, ${xdt(BT.kvMeta.at)})`:`file Bang tin an toan hang tuan.xlsx (bản cập nhật từ OneDrive${BT.fileMeta&&BT.fileMeta.updatedAt?", "+xdt(BT.fileMeta.updatedAt):""})`;
+  $("beSrc").innerHTML=`Đang dùng ${src}. Sửa ở đây chỉ lưu trên web (không ghi vào file Excel); khi nạp/cập nhật file Excel mới hơn thì nội dung trong file sẽ thay thế.`;
+  let h=(b.isNew?`<div class="be-warn">Tuần mới: Tuần ${b.w}/${b.y}. Nhập số liệu và nội dung rồi bấm Lưu.</div>`:"")+
+    `<div class="be-sec"><h4>Số liệu Tuần ${b.w}/${b.y}</h4><div class="be-nums" style="padding:0 10px 10px">`+BE_NUMS.map(([k,l])=>`<label>${l}<input type="number" min="0" step="1" data-n="${k}" value="${b.nums[k]}"></label>`).join("")+`</div></div>`;
+  for(const[k,l]of BE_LISTS){const it=b.lists[k];
+    h+=`<div class="be-sec" data-l="${k}"><h4>${l} <span>${it.length} mục${k==="issues"?" · ô trái: tồn đọng, ô phải: hành động khắc phục":""}</span></h4>`+
+      it.map((x,i)=>`<div class="be-it" data-i="${i}"><span class="no">${i+1}</span><textarea data-f="t" rows="${Math.min(6,Math.max(2,(x.t.match(/\n/g)||[]).length+1))}">${xesc(x.t)}</textarea>${k==="issues"?`<textarea data-f="a" rows="2">${xesc(x.a)}</textarea>`:""}${x.img?`<span class="img" title="Ảnh trong file Excel được giữ nguyên">🖼 ${x.img}</span>`:""}<span class="tb"><button data-mv="-1" title="Lên">↑</button><button data-mv="1" title="Xuống">↓</button><button class="del" data-rm title="Xóa mục">✕</button></span></div>`).join("")+
+      `<button class="be-add" data-add>+ Thêm mục</button></div>`;}
+  $("beBody").innerHTML=h;
+}
+$("beBody").addEventListener("input",e=>{const t=e.target;
+  if(t.dataset.n){BE.nums[t.dataset.n]=Math.max(0,Math.round(+t.value||0));return;}
+  const it=t.closest(".be-it"),sec=t.closest(".be-sec");if(it&&sec&&sec.dataset.l)BE.lists[sec.dataset.l][+it.dataset.i][t.dataset.f]=t.value;});
+$("beBody").addEventListener("click",e=>{const btn=e.target.closest("button");if(!btn)return;const sec=btn.closest(".be-sec");if(!sec||!sec.dataset.l)return;const L=BE.lists[sec.dataset.l];
+  if(btn.hasAttribute("data-add")){L.push({t:"",a:"",src:0,img:0});beRender();const ta=$("beBody").querySelector(`[data-l="${sec.dataset.l}"] .be-it:last-of-type textarea`);ta&&ta.focus();return;}
+  const i=+btn.closest(".be-it").dataset.i;
+  if(btn.hasAttribute("data-rm")){if((L[i].t||L[i].a)&&!confirm("Xóa mục này?"))return;L.splice(i,1);}
+  else if(btn.dataset.mv){const j=i+(+btn.dataset.mv);if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];}
+  beRender();});
+$("beWeek").onchange=e=>beLoad(+e.target.value);
+$("beNew").onclick=()=>{const last=MODEL.weeks[MODEL.weeks.length-1];let y=last.y,w=last.w+1;if(w>isoWeeks(y)){y++;w=1;}
+  const v=prompt("Thêm tuần mới — nhập số tuần (năm "+y+"):",w);if(v==null)return;w=Math.round(+v);if(!(w>=1&&w<=53)){alert("Số tuần không hợp lệ");return;}
+  if(MODEL.weeks.find(x=>x.key===y*100+w)){beLoad(y*100+w);return;}
+  const mon=isoMonday(y,w);beLoad(null,{y,w,key:y*100+w,from:mon,to:new Date(mon.getTime()+6*864e5)});
+  // gợi ý: chép quy định an toàn của tuần gần nhất
+  const pr=MODEL.rules.filter(i=>i.w===last.w&&(i.y==null||i.y===last.y));if(pr.length&&confirm("Chép "+pr.length+" quy định an toàn và các tồn đọng của Tuần "+last.w+" sang tuần mới?")){
+    BE.lists.rules=pr.map(i=>({t:i.t,a:"",src:0,img:0}));BE.lists.issues=MODEL.issues.filter(i=>i.w===last.w&&(i.y==null||i.y===last.y)).map(i=>({t:i.t,a:i.a||"",src:0,img:0}));beRender();}};
+function isoWeeks(y){const d=new Date(Date.UTC(y,11,28));const dow=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-dow+3);const j=new Date(Date.UTC(d.getUTCFullYear(),0,4));return 1+Math.round(((d-j)/864e5-3+((j.getUTCDay()+6)%7))/7);}
+async function beSend(body){const r=await fetch("/api/bangtin/edit",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Lỗi "+r.status));BT.edit=j.edit;}
+async function beReload(){if(BT.raw)await loadBuffer(BT.raw,fileName,{save:false});}
+$("beSave").onclick=async()=>{const b=BE;const week={y:b.y,w:b.w,msg:b.msg};for(const[k]of BE_NUMS)week[k]=b.nums[k];
+  for(const[k]of BE_LISTS)week[k]=b.lists[k].filter(x=>(x.t||"").trim()||(x.a||"").trim()).map(x=>({t:x.t.trim(),a:(x.a||"").trim(),src:x.src||0}));
+  const btn=$("beSave");btn.disabled=true;try{await beSend({key:String(b.key),week});CUR=b.key;await beReload();$("ovBtEd").classList.remove("show");xaToast("Đã lưu Tuần "+b.w+"/"+b.y+" trên web");}
+  catch(e){alert("Không lưu được: "+e.message);}finally{btn.disabled=false;}};
+$("beDel").onclick=async()=>{const b=BE;if(!confirm("Ẩn Tuần "+b.w+"/"+b.y+" khỏi bảng tin trên web?\n(File Excel không bị sửa; bấm “↩ Bỏ sửa trên web” để hiện lại.)"))return;
+  try{await beSend({key:String(b.key),week:{y:b.y,w:b.w,deleted:true}});CUR=null;await beReload();$("ovBtEd").classList.remove("show");xaToast("Đã ẩn Tuần "+b.w+"/"+b.y);}catch(e){alert("Không xóa được: "+e.message);}};
+$("beUndo").onclick=async()=>{const b=BE;if(!confirm("Bỏ các sửa đổi trên web của Tuần "+b.w+"/"+b.y+", quay về nội dung trong file Excel?"))return;
+  try{await beSend({undo:String(b.key)});await beReload();$("ovBtEd").classList.remove("show");xaToast("Đã quay về nội dung file Excel cho Tuần "+b.w+"/"+b.y);}catch(e){alert("Lỗi: "+e.message);}};
+$("beDl").onclick=async()=>{try{const r=await fetch(BT.src==="web"?"/api/bangtin/xlsx":"data/bangtin.xlsx?v="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("Lỗi "+r.status);
+  const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download="Bang tin an toan hang tuan.xlsx";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+  if(BT.edit&&Object.values(BT.edit.weeks||{}).some(e=>e.savedAt>BT.srcAt))xaToast("Lưu ý: các tuần sửa trên web không có trong file Excel này");}catch(e){alert("Không tải được: "+e.message);}};
+$("beFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const buf=await f.arrayBuffer();const M=buildModel(await parseXlsx(buf.slice(0)));if(!M.weeks.length)throw new Error("Không thấy tuần nào trong file");
+    const L=M.weeks[M.weeks.length-1],wk=M.weeks.filter(x=>x.w>0);const pend=BT.edit&&Object.values(BT.edit.weeks||{}).filter(e=>e.savedAt>BT.srcAt).length;
+    if(!confirm(`File “${f.name}”: tuần mới nhất là Tuần ${L.w}/${L.y}.\nNạp file này làm dữ liệu bảng tin trên web?`+(pend?`\n\n⚠ ${pend} tuần đang sửa trên web sẽ được thay bằng nội dung trong file.`:"")))return;
+    const r=await fetch("/api/bangtin/xlsx?name="+encodeURIComponent(f.name)+"&weeks="+encodeURIComponent("mới nhất Tuần "+L.w+"/"+L.y),{method:"PUT",credentials:"same-origin",body:buf});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Lỗi "+r.status));
+    BT.src="web";BT.kvMeta=j.meta;BT.srcAt=j.meta.at;BT.raw=buf;CUR=null;followLatest=true;await loadBuffer(buf,f.name,{save:false});
+    $("ovBtEd").classList.remove("show");xaToast("Đã nạp file bảng tin — mới nhất Tuần "+L.w+"/"+L.y);}
+  catch(err){alert("Không nạp được: "+err.message);}});
+$("btnBtEdit").onclick=()=>beOpen(CUR);
 (async function init(){
   if(HOSTED)setStatus("Đang tải dữ liệu bảng tin…");
   render();
@@ -1189,7 +1301,11 @@ if(HOSTED)refreshAuth();
   if(src){LOADING=false;try{const r=await fetch(src,{cache:"no-store"});await loadBuffer(await r.arrayBuffer(),decodeURIComponent(src.split("/").pop()),{save:false});
     const wq=new URLSearchParams(location.search).get("tuan");if(wq&&MODEL){const x=MODEL.weeks.find(k=>k.w===+wq);if(x){CUR=x.key;fillWeeks();render();}}return;}catch(e){setStatus("Không tải được "+src+": "+e.message,"err");}}
   if(HOSTED){try{let buf=null;
-      for(const p of ["data/bangtin.xlsx","data.xlsx"]){try{const r=await fetch(p+"?v="+Date.now(),{cache:"no-store"});if(r.ok){const b=await r.arrayBuffer();if(new Uint8Array(b)[0]===0x50){buf=b;break;}}}catch(e){}}
+      try{const r=await fetch("data/bangtin-meta.json?v="+Date.now(),{cache:"no-store"});if(r.ok)BT.fileMeta=await r.json();}catch(e){}
+      try{const r=await fetch("/api/bangtin/meta",{cache:"no-store",credentials:"same-origin"});if(r.ok){const j=await r.json();BT.kvMeta=j.xlsx;BT.edit=j.edit;}}catch(e){}
+      BT.srcAt=(BT.fileMeta&&BT.fileMeta.updatedAt)||"";
+      if(BT.kvMeta&&BT.kvMeta.at>BT.srcAt){try{const r=await fetch("/api/bangtin/xlsx",{cache:"no-store",credentials:"same-origin"});if(r.ok){const b=await r.arrayBuffer();if(new Uint8Array(b)[0]===0x50){buf=b;BT.src="web";BT.srcAt=BT.kvMeta.at;}}}catch(e){}}
+      if(!buf)for(const p of ["data/bangtin.xlsx","data.xlsx"]){try{const r=await fetch(p+"?v="+Date.now(),{cache:"no-store"});if(r.ok){const b=await r.arrayBuffer();if(new Uint8Array(b)[0]===0x50){buf=b;break;}}}catch(e){}}
       if(!buf)try{await loadScript("data.js?v="+Date.now());}catch(e){}
       if(buf){}else if(window.DATA_XLSX_B64){const bin=atob(window.DATA_XLSX_B64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);buf=u.buffer;}
       
