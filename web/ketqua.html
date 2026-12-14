@@ -89,6 +89,13 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .chartcard .last b{font-size:18px}
 .chartcard .lastlbl{font-size:11px;color:var(--text-2);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
 .chartbox{position:relative;margin-top:6px}
+.chartbox svg{display:block;user-select:none;-webkit-user-select:none}
+.zctl{position:absolute;top:2px;right:4px;display:flex;gap:3px;align-items:center;opacity:0;transition:opacity .15s;z-index:2}
+.chartbox:hover .zctl,.zctl.on{opacity:1}
+.zctl button{border:1px solid #CFE3E3;background:#fff;color:#2F6F70;border-radius:6px;font-size:12px;line-height:1;padding:3px 6px;cursor:pointer;min-width:22px}
+.zctl button:hover{background:#E8F3F3}.zctl button:disabled{opacity:.35;cursor:default}
+.zctl .zr{font-size:11px;color:#1F4F50;background:#E8F3F3;border-radius:6px;padding:3px 6px;white-space:nowrap}
+@media (hover:none){.zctl{opacity:1}}
 svg text{font-family:inherit}
 .tip{position:fixed;pointer-events:none;z-index:50;background:var(--surface);border:1px solid var(--border);box-shadow:0 6px 20px rgba(0,0,0,.12);border-radius:8px;padding:8px 10px;font-size:12.5px;display:none;max-width:320px}
 .tip .t{color:var(--text-2);font-size:11.5px}
@@ -765,25 +772,57 @@ function niceTicks(lo, hi, n){
   for (var v=a; v<=b+step/2; v+=step) t.push(+v.toFixed(10));
   return t;
 }
+/* Phóng to theo ngày (người dùng yêu cầu 14/12/2026): kéo chọn khoảng ngày / Ctrl+cuộn / chụm 2 ngón; trục ngày tự co giãn,
+   trục giá trị tính lại theo điểm đang thấy. Các biểu đồ cùng nhóm (opt.zk, vd cùng điểm mẫu) phóng to cùng nhau. */
+var XZ = {};
+var TSTEPS = [36e5,72e5,108e5,216e5,432e5,864e5,1728e5,6048e5,12096e5,'1M','2M','3M','6M','12M'];
+function timeTicks(t0, t1, n){
+  var span=t1-t0, step=TSTEPS[TSTEPS.length-1];
+  for (var i=0;i<TSTEPS.length;i++){ var st=TSTEPS[i], ms=typeof st==='number'?st:(+st.slice(0,-1))*2629800000; if (span/ms<=n){ step=st; break; } }
+  var out=[], d=new Date(t0);
+  if (typeof step==='number'){
+    if (step>=864e5){ d.setHours(0,0,0,0); if (step===6048e5||step===12096e5){ var dw=(d.getDay()+6)%7; d.setDate(d.getDate()-dw); } }
+    else { d.setMinutes(0,0,0); d.setHours(Math.floor(d.getHours()/(step/36e5))*(step/36e5)); }
+    for (var t=d.getTime(); t<=t1; t+=step){ if (step>=864e5){ var x=new Date(t); x.setHours(0,0,0,0); t=x.getTime(); } if (t>=t0) out.push(t); if (out.length>40) break; }
+  } else {
+    var mm=+step.slice(0,-1); d=new Date(d.getFullYear(), Math.floor(d.getMonth()/mm)*mm, 1);
+    while (d.getTime()<=t1 && out.length<40){ if (d.getTime()>=t0) out.push(d.getTime()); d=new Date(d.getFullYear(), d.getMonth()+mm, 1); }
+  }
+  var fmt = function(t){ var x=new Date(t), p=function(v){return ('0'+v).slice(-2);};
+    if (typeof step==='string') return p(x.getMonth()+1)+'/'+x.getFullYear();
+    if (step<864e5) return (x.getHours()===0||t===out[0]) ? p(x.getDate())+'/'+p(x.getMonth()+1)+' '+p(x.getHours())+'h' : p(x.getHours())+':00';
+    return p(x.getDate())+'/'+p(x.getMonth()+1); };
+  return {ticks:out, fmt:fmt};
+}
+function zoomGroup(zk){ $$('.chartbox').forEach(function(el){ if (el._lc && el._lc.opt.zk===zk) lineChart(el, el._lc.series, el._lc.opt); }); }
+function setZoom(zk, a, b, full){
+  if (!zk) return;
+  if (a==null || (b-a)>=(full[1]-full[0])*0.999){ delete XZ[zk]; }
+  else { var minSpan=72e5; if (b-a<minSpan){ var c=(a+b)/2; a=c-minSpan/2; b=c+minSpan/2; }
+    if (a<full[0]){ b+=full[0]-a; a=full[0]; } if (b>full[1]){ a-=b-full[1]; b=full[1]; } XZ[zk]={t0:Math.max(a,full[0]), t1:Math.min(b,full[1])}; }
+  zoomGroup(zk);
+}
 function lineChart(el, series, opt){
-  // series: [{name,color,pts:[{ts,v,flag,status,...}]}]; opt: {h, min, max, t0, t1}
-  opt = opt||{};
+  // series: [{name,color,pts:[{ts,v,flag,status,...}]}]; opt: {h, min, max, t0, t1, zk}
+  opt = opt||{}; el._lc = {series:series, opt:opt};
   var W = Math.max(260, el.clientWidth||300), H = opt.h||170, m={l:44,r:12,t:10,b:24};
   var all = []; series.forEach(function(s){ s.pts.forEach(function(p){ if(p.v!=null) all.push(p); }); });
   if (!all.length){ el.innerHTML='<div class="empty">Không có số liệu</div>'; return; }
-  var t0 = opt.t0!=null && isFinite(opt.t0) ? opt.t0 : Math.min.apply(null, all.map(function(p){return p.ts;}));
-  var t1 = opt.t1 || Math.max.apply(null, all.map(function(p){return p.ts;}));
-  if (t1-t0 < 86400000){ t0 -= 43200000; t1 += 43200000; }
-  var vs = all.map(function(p){return p.v;});
+  var T0 = opt.t0!=null && isFinite(opt.t0) ? opt.t0 : Math.min.apply(null, all.map(function(p){return p.ts;}));
+  var T1 = opt.t1 || Math.max.apply(null, all.map(function(p){return p.ts;}));
+  if (T1-T0 < 86400000){ T0 -= 43200000; T1 += 43200000; }
+  var full=[T0,T1], z=opt.zk && XZ[opt.zk], t0=z?Math.max(T0,z.t0):T0, t1=z?Math.min(T1,z.t1):T1, zoomed=!!z && (t0>T0||t1<T1);
+  if (opt.zk && (zoomed || (window.matchMedia && matchMedia('(hover:none)').matches))) m.t=32; // chừa chỗ cho thanh phóng to
+  var vis = all.filter(function(p){ return p.ts>=t0 && p.ts<=t1; });
+  var vs = (vis.length?vis:all).map(function(p){return p.v;});
   if (opt.min!=null) vs.push(opt.min); if (opt.max!=null) vs.push(opt.max);
   var lo=Math.min.apply(null,vs), hi=Math.max.apply(null,vs);
   var pad=(hi-lo)*0.08 || Math.abs(hi)*0.1 || 1; lo-=pad; hi+=pad;
-  if (Math.min.apply(null,all.map(function(p){return p.v;}))>=0 && lo<0) lo=0;
+  if (Math.min.apply(null,(vis.length?vis:all).map(function(p){return p.v;}))>=0 && lo<0) lo=0;
   var ticks = niceTicks(lo, hi, 4); lo=ticks[0]; hi=ticks[ticks.length-1];
   var X=function(t){ return m.l + (t-t0)/(t1-t0)*(W-m.l-m.r); }, Y=function(v){ return m.t + (hi-v)/(hi-lo)*(H-m.t-m.b); };
-  var g=[];
-  g.push('<svg width="'+W+'" height="'+H+'" role="img" aria-label="'+esc(opt.label||'biểu đồ')+'">');
-  // dải giới hạn
+  var cid='cl'+Math.random().toString(36).slice(2,8), g=[];
+  g.push('<svg width="'+W+'" height="'+H+'" role="img" aria-label="'+esc(opt.label||'biểu đồ')+'"><defs><clipPath id="'+cid+'"><rect x="'+(zoomed?m.l:m.l-6)+'" y="0" width="'+(zoomed?W-m.l-m.r:W-m.l-m.r+12)+'" height="'+H+'"/></clipPath></defs>');
   if (opt.min!=null || opt.max!=null){
     var y1=Y(opt.max!=null?opt.max:hi), y2=Y(opt.min!=null?opt.min:lo);
     g.push('<rect x="'+m.l+'" y="'+Math.min(y1,y2)+'" width="'+(W-m.l-m.r)+'" height="'+Math.abs(y2-y1)+'" fill="var(--band)"/>');
@@ -792,46 +831,99 @@ function lineChart(el, series, opt){
       g.push('<text x="'+(W-m.r-2)+'" y="'+(y-3)+'" text-anchor="end" font-size="10.5" fill="var(--crit)">'+(i?'max ':'min ')+fmtNum(v)+'</text>'); });
   }
   ticks.forEach(function(v){ var y=Y(v); g.push('<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y+'" y2="'+y+'" stroke="var(--grid)"/><text x="'+(m.l-6)+'" y="'+(y+3.5)+'" text-anchor="end" font-size="10.5" fill="var(--muted)">'+fmtNum(v)+'</text>'); });
-  // trục thời gian
-  var span=t1-t0, nT=Math.max(2,Math.min(6,Math.floor((W-m.l-m.r)/80)));
-  for (var i=0;i<=nT;i++){ var t=t0+span*i/nT, d=new Date(t);
-    var lbl = span>200*86400000 ? ('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear() : ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2);
-    g.push('<text x="'+X(t)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===nT?'end':'middle')+'" font-size="10.5" fill="var(--muted)">'+lbl+'</text>'); }
+  // trục thời gian: mốc tròn (giờ / ngày / tuần / tháng) tự đổi theo độ dài khoảng đang xem
+  var TT = timeTicks(t0, t1, Math.max(2, Math.floor((W-m.l-m.r)/(t1-t0<3*864e5?72:62))));
+  TT.ticks.forEach(function(t){ var x=X(t); if (x<m.l-1||x>W-m.r+1) return;
+    g.push('<line x1="'+x+'" x2="'+x+'" y1="'+(H-m.b)+'" y2="'+(H-m.b+3)+'" stroke="var(--muted)"/><text x="'+x+'" y="'+(H-6)+'" text-anchor="'+(x<m.l+20?'start':x>W-m.r-20?'end':'middle')+'" font-size="10.5" fill="var(--muted)">'+TT.fmt(t)+'</text>'); });
+  g.push('<g clip-path="url(#'+cid+')">');
   series.forEach(function(s){
     var pts=s.pts.filter(function(p){return p.v!=null;});
     if (pts.length>1) g.push('<polyline fill="none" stroke="'+s.color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="'+pts.map(function(p){return X(p.ts).toFixed(1)+','+Y(p.v).toFixed(1);}).join(' ')+'"/>');
-    var r = pts.length>60 ? 2.5 : 3.5;
+    var nv = pts.filter(function(p){ return p.ts>=t0 && p.ts<=t1; }).length, r = nv>60 ? 2.5 : 3.5;
     pts.forEach(function(p){
+      if (p.ts<t0-(t1-t0)*0.05 || p.ts>t1+(t1-t0)*0.05) return;
       var cx=X(p.ts).toFixed(1), cy=Y(p.v).toFixed(1);
       if (p.status==='out') g.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+(r+1.5)+'" fill="var(--crit)" stroke="var(--surface)" stroke-width="2"/>');
       else if (p.flag==='<'||p.flag==='KPH') g.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="var(--surface)" stroke="'+s.color+'" stroke-width="1.5"/>');
       else g.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+s.color+'" stroke="var(--surface)" stroke-width="1.5"/>');
     });
   });
+  g.push('</g>');
+  if (!vis.length) g.push('<text x="'+((m.l+W-m.r)/2)+'" y="'+((m.t+H-m.b)/2)+'" text-anchor="middle" font-size="12" fill="var(--muted)">Không có lần đo trong khoảng này</text>');
   g.push('<line class="xh" x1="0" x2="0" y1="'+m.t+'" y2="'+(H-m.b)+'" stroke="var(--muted)" stroke-dasharray="2 2" visibility="hidden"/>');
+  g.push('<rect class="brush" x="0" y="'+m.t+'" width="0" height="'+(H-m.t-m.b)+'" fill="rgba(84,155,156,.18)" stroke="#549B9C" stroke-dasharray="3 2" visibility="hidden"/>');
   g.push('<rect x="'+m.l+'" y="0" width="'+(W-m.l-m.r)+'" height="'+H+'" fill="transparent" class="hit"/>');
   g.push('</svg>');
-  el.innerHTML = g.join('');
-  var svg = el.querySelector('svg'), xh = svg.querySelector('.xh');
-  var flat=[]; series.forEach(function(s){ s.pts.forEach(function(p){ if(p.v!=null) flat.push({s:s,p:p,x:X(p.ts)}); }); });
-  svg.querySelector('.hit').addEventListener('mousemove', function(e){
-    var bx = svg.getBoundingClientRect().left, mx = e.clientX - bx, best=null, bd=1e9;
-    flat.forEach(function(f){ var d=Math.abs(f.x-mx); if(d<bd){bd=d;best=f;} });
-    if (!best || bd>40){ hideTip(); xh.setAttribute('visibility','hidden'); return; }
+  var p2=function(v){return ('0'+v).slice(-2);}, fd=function(t){ var x=new Date(t); return p2(x.getDate())+'/'+p2(x.getMonth()+1)+((t1-t0)<3*864e5?' '+p2(x.getHours())+':'+p2(x.getMinutes()):''); };
+  var bar = opt.zk ? '<div class="zctl'+(zoomed?' on':'')+'">'+(zoomed?'<span class="zr">🔍 '+fd(t0)+' – '+fd(t1)+'</span>':'')+'<button data-zc="out" title="Thu nhỏ (xem rộng hơn)"'+(zoomed?'':' disabled')+'>−</button><button data-zc="in" title="Phóng to (xem hẹp hơn)">＋</button>'+(zoomed?'<button data-zc="l" title="Lùi về trước">◀</button><button data-zc="r" title="Tới sau">▶</button><button data-zc="all" title="Xem toàn bộ khoảng thời gian">⟲</button>':'')+'</div>' : '';
+  el.innerHTML = g.join('') + bar;
+  var svg = el.querySelector('svg'), xh = svg.querySelector('.xh'), hit = svg.querySelector('.hit'), brush = svg.querySelector('.brush');
+  var flat=[]; series.forEach(function(s){ s.pts.forEach(function(p){ if(p.v!=null && p.ts>=t0 && p.ts<=t1) flat.push({s:s,p:p,x:X(p.ts)}); }); });
+  var pick = function(mx){ var best=null, bd=1e9; flat.forEach(function(f){ var d=Math.abs(f.x-mx); if(d<bd){bd=d;best=f;} }); return bd<=40?best:null; };
+  var tAt = function(x){ return t0 + (Math.min(Math.max(x,m.l),W-m.r)-m.l)/(W-m.l-m.r)*(t1-t0); };
+  var zoomBy = function(f, cx){ var c=cx!=null?tAt(cx):(t0+t1)/2, a=c-(c-t0)*f, b=c+(t1-c)*f; setZoom(opt.zk, a, b, full); };
+  if (opt.zk){
+    el.querySelector('.zctl').addEventListener('click', function(e){ var b=e.target.closest('[data-zc]'); if(!b) return; var k=b.dataset.zc, sp=t1-t0;
+      if (k==='all') setZoom(opt.zk, null, null, full); else if (k==='in') zoomBy(0.5); else if (k==='out') zoomBy(2);
+      else if (k==='l') setZoom(opt.zk, t0-sp/2, t1-sp/2, full); else if (k==='r') setZoom(opt.zk, t0+sp/2, t1+sp/2, full); });
+    hit.setAttribute('title','');
+  }
+  var showAt = function(e){
+    var mx = e.clientX - svg.getBoundingClientRect().left, best=pick(mx);
+    if (!best){ hideTip(); xh.setAttribute('visibility','hidden'); return; }
     xh.setAttribute('x1',best.x); xh.setAttribute('x2',best.x); xh.setAttribute('visibility','visible');
     var same = flat.filter(function(f){ return Math.abs(f.x-best.x)<0.5; });
     var html = '<div class="t">'+fmtTs(best.p.ts)+' · Kíp '+esc(best.p.kip||'?')+'</div>' + same.map(function(f){
       return '<div>'+(series.length>1?'<i style="display:inline-block;width:10px;height:3px;background:'+f.s.color+';vertical-align:middle;margin-right:5px"></i>'+esc(f.s.name)+': ':'')+'<b>'+esc(f.p.raw)+'</b> '+esc(f.p.unit||'')+' '+stHtml(f.p.status)+'</div>';
-    }).join('') + (best.p.specRaw?'<div class="t">Giá trị mong muốn: '+esc(best.p.specRaw)+'</div>':'') + '<div class="t">'+esc(best.p.file)+'</div>';
+    }).join('') + (best.p.specRaw?'<div class="t">Giá trị mong muốn: '+esc(best.p.specRaw)+'</div>':'') + '<div class="t">'+esc(best.p.file)+'</div>'
+      + (opt.zk?'<div class="t" style="opacity:.7">Kéo chuột ngang để phóng to khoảng ngày · nhấp đúp: xem toàn bộ</div>':'');
     showTip(html, e.clientX, e.clientY);
+  };
+  // kéo chọn khoảng (chuột) / kéo ngang để dời khi đã phóng to (cảm ứng) / chụm 2 ngón (cảm ứng)
+  var drag=null, ptrs={};
+  hit.style.cursor = opt.zk ? 'crosshair' : 'pointer';
+  if (opt.zk) hit.style.touchAction = 'pan-y';
+  hit.addEventListener('pointerdown', function(e){
+    if (!opt.zk) return; var bx=svg.getBoundingClientRect().left;
+    ptrs[e.pointerId]={x:e.clientX-bx};
+    var ids=Object.keys(ptrs);
+    if (ids.length===2){ var a=ptrs[ids[0]].x, b=ptrs[ids[1]].x; drag={pinch:true, d0:Math.abs(a-b)||1, c:(a+b)/2}; return; }
+    drag={x0:e.clientX-bx, x1:e.clientX-bx, touch:e.pointerType!=='mouse', moved:false};
+    try{ hit.setPointerCapture(e.pointerId); }catch(_){}
   });
-  svg.querySelector('.hit').addEventListener('mouseleave', function(){ hideTip(); xh.setAttribute('visibility','hidden'); });
-  svg.querySelector('.hit').addEventListener('click', function(e){
-    var bx = svg.getBoundingClientRect().left, mx = e.clientX - bx, best=null, bd=1e9;
-    flat.forEach(function(f){ var d=Math.abs(f.x-mx); if(d<bd){bd=d;best=f;} });
-    if (best && bd<=40 && best.p.sk && best.p.comp){ hideTip(); showOut(best.p.sk, best.p.comp, best.p); }
+  hit.addEventListener('pointermove', function(e){
+    var bx=svg.getBoundingClientRect().left, x=e.clientX-bx;
+    if (ptrs[e.pointerId]) ptrs[e.pointerId].x=x;
+    if (!drag){ if (e.pointerType==='mouse') showAt(e); return; }
+    if (drag.pinch){ var ids=Object.keys(ptrs); if (ids.length<2) return; var d=Math.abs(ptrs[ids[0]].x-ptrs[ids[1]].x)||1; drag.f=drag.d0/d; e.preventDefault(); return; }
+    drag.x1=x; if (Math.abs(drag.x1-drag.x0)>4) drag.moved=true;
+    if (!drag.moved) return;
+    hideTip(); xh.setAttribute('visibility','hidden');
+    if (drag.touch){ if (zoomed){ var dt=(drag.x0-drag.x1)/(W-m.l-m.r)*(t1-t0); svg.style.transform='translateX('+(drag.x1-drag.x0)+'px)'; drag.dt=dt; } return; }
+    var a=Math.max(m.l,Math.min(drag.x0,drag.x1)), b=Math.min(W-m.r,Math.max(drag.x0,drag.x1));
+    brush.setAttribute('x',a); brush.setAttribute('width',b-a); brush.setAttribute('visibility','visible');
   });
-  svg.querySelector('.hit').style.cursor='pointer';
+  var end = function(e){
+    delete ptrs[e.pointerId]; if (!drag) return; var d=drag;
+    if (d.pinch){ if (Object.keys(ptrs).length===0){ drag=null; if (d.f && Math.abs(d.f-1)>0.05) zoomBy(Math.max(0.1,Math.min(10,d.f)), d.c); } return; }
+    drag=null; svg.style.transform='';
+    if (!d.moved){ if (e.type==='pointerup'){ var best=pick(d.x0); if (best && best.p.sk && best.p.comp){ hideTip(); showOut(best.p.sk, best.p.comp, best.p); } } return; }
+    if (d.touch){ if (d.dt) setZoom(opt.zk, t0+d.dt, t1+d.dt, full); return; }
+    brush.setAttribute('visibility','hidden');
+    var a=Math.min(d.x0,d.x1), b=Math.max(d.x0,d.x1); if (b-a>8) setZoom(opt.zk, tAt(a), tAt(b), full);
+  };
+  hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
+  if (!opt.zk){
+    hit.addEventListener('click', function(e){ var best=pick(e.clientX-svg.getBoundingClientRect().left); if (best && best.p.sk && best.p.comp){ hideTip(); showOut(best.p.sk, best.p.comp, best.p); } });
+    hit.addEventListener('mousemove', showAt);
+  }
+  hit.addEventListener('mouseleave', function(){ hideTip(); xh.setAttribute('visibility','hidden'); });
+  if (opt.zk){
+    hit.addEventListener('dblclick', function(e){ e.preventDefault(); setZoom(opt.zk, null, null, full); });
+    // Ctrl + cuộn chuột (trong khung phóng to toàn màn hình: cuộn thường) để phóng to / thu nhỏ quanh vị trí chuột
+    hit.addEventListener('wheel', function(e){ var inZ=!!el.closest('#zoom'); if (!(e.ctrlKey||e.metaKey||inZ)) return; e.preventDefault();
+      zoomBy(e.deltaY<0?0.7:1/0.7, e.clientX-svg.getBoundingClientRect().left); }, {passive:false});
+  }
 }
 
 function barChart(el, data, hh){ // [{label, v, flag, tip}]
@@ -980,7 +1072,7 @@ function renderSample(){
     var arr=byC[c], sp=(arr.filter(function(r){return r.spec;}).pop()||{}).spec, last=arr[arr.length-1];
     var unit=(arr.filter(function(r){return r.unit;}).pop()||{}).unit||'', nOut=arr.filter(function(r){return r.status==='out';}).length;
     var series=[{name:c,color:'var(--s1)',pts:arr.map(function(r){ return Object.assign({},r,{v:r.flag==='KPH'?0:r.v}); })}];
-    var t1r=rangeEnd(); var opt={min:sp&&sp.min, max:sp&&sp.max, t0:isFinite(t0)?t0:null, t1:isFinite(t1r)?Math.min(t1r, Math.max(Date.now(), last.ts)):Math.max(Date.now(), last.ts), label:c};
+    var t1r=rangeEnd(); var opt={min:sp&&sp.min, max:sp&&sp.max, t0:isFinite(t0)?t0:null, t1:isFinite(t1r)?Math.min(t1r, Math.max(Date.now(), last.ts)):Math.max(Date.now(), last.ts), label:c, zk:'s|'+s.key+'|'+S.range};
     ZOOM.list.push({title:c+' · '+s.label, meta:[esc(s.point), esc(unit), last.specRaw?'mong muốn '+esc(last.specRaw):'', arr.length+' lần đo', nOut?'<span class="st out">▲ '+nOut+' vượt</span>':'', 'mới nhất <b>'+esc(last.raw)+'</b> lúc '+fmtTs(last.ts)].filter(Boolean).join(' · '), series:series, opt:opt});
     lineChart($('#sCharts [data-c="'+i+'"]'), series, opt);
   });
@@ -1003,7 +1095,7 @@ function renderCompare(){
   var series=sel.map(function(k){ return {name:S.sIdx[k].label, color:colorOf(k), pts:recs.filter(function(r){return r.sk===k && r.comp===S.cmpComp;}).map(function(r){return Object.assign({},r,{v:r.flag==='KPH'?0:r.v});})}; });
   $('#cLegend').innerHTML = series.map(function(s){ return '<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>'; }).join('');
   var t0=rangeStart();
-  if (series.length) lineChart($('#cChart'), series, {h:380, t0:isFinite(t0)?t0:null, t1:Date.now(), label:S.cmpComp});
+  if (series.length) lineChart($('#cChart'), series, {h:380, t0:isFinite(t0)?t0:null, t1:Date.now(), label:S.cmpComp, zk:'c|'+S.cmpComp+'|'+S.range});
   else $('#cChart').innerHTML='<div class="empty">Chọn ít nhất một điểm mẫu</div>';
 }
 var dataRows=[];
